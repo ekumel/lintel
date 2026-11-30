@@ -18,14 +18,14 @@
       mediaTools = pkgs: [ pkgs.ffmpeg ];
       mkLintel = pkgs: extraTools: pkgs.buildGoModule {
         pname = "lintel";
-        version = "0.4.5-wallpaper-playback";
+        version = "0.4.6-polish";
         src = ./.;
         subPackages = [ "src" ];
         vendorHash = "sha256-glY3w5odWpNu2msjBiKOmbeluvayV5/02+kcpWmcE8I=";
         env.CGO_ENABLED = "0";
         nativeBuildInputs = [ pkgs.makeWrapper ];
         buildInputs = runtimeLibraries pkgs;
-        ldflags = [ "-s" "-w" "-X" "main.appVersion=0.4.5-wallpaper-playback" ];
+        ldflags = [ "-s" "-w" "-X" "main.appVersion=0.4.6-polish" ];
         toolPath = pkgs.lib.makeSearchPath "/bin" (extraTools ++ [ pkgs.matugen ]);
         postInstall = ''
           if [ -e $out/bin/src ]; then

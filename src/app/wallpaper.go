@@ -5,7 +5,6 @@ import (
 	"errors"
 	"image"
 	"io"
-	"log"
 	"math/rand/v2"
 	"path/filepath"
 	"sort"
@@ -15,6 +14,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/matugen"
 	"github.com/ekumel/lintel/src/media"
 	"github.com/ekumel/lintel/src/settings"
@@ -42,7 +42,7 @@ type wallpaperWindow struct {
 func (a *App) startWallpaper() {
 	p, err := wallpaperPromoter()
 	if err != nil {
-		log.Printf("lintel: 桌面壁纸不可用: %v", err)
+		logx.Warnf("lintel: 桌面壁纸不可用: %v", err)
 		a.setWallpaperStatus("当前环境不支持桌面壁纸")
 		return
 	}
@@ -104,12 +104,12 @@ func (a *App) loadWallpaper() (*wallpaper.Art, string) {
 	}
 	raw, err := preset.Bytes()
 	if err != nil {
-		log.Printf("lintel: 内置壁纸 %s: %v", preset.ID, err)
+		logx.Warnf("lintel: 内置壁纸 %s: %v", preset.ID, err)
 		return nil, "内置壁纸读取失败"
 	}
 	art, err := wallpaper.Decode(raw, wallpaperThumbSide)
 	if err != nil {
-		log.Printf("lintel: 内置壁纸 %s: %v", preset.ID, err)
+		logx.Warnf("lintel: 内置壁纸 %s: %v", preset.ID, err)
 		return nil, "内置壁纸解码失败"
 	}
 	return art, ""
@@ -180,7 +180,7 @@ func (a *App) syncWallpaperWindows() {
 			bounds := b
 			mygo.RunOnMain(func() {
 				if err := p.promote(w.NativeHandle(), bounds); err != nil {
-					log.Printf("lintel: 桌面壁纸: %v", err)
+					logx.Warnf("lintel: 桌面壁纸: %v", err)
 				}
 			})
 			w.ShowInactive()
@@ -193,7 +193,7 @@ func (a *App) syncWallpaperWindows() {
 			w := pw.win
 			mygo.RunOnMain(func() {
 				if err := p.promote(w.NativeHandle(), bounds); err != nil {
-					log.Printf("lintel: 桌面壁纸: %v", err)
+					logx.Warnf("lintel: 桌面壁纸: %v", err)
 				}
 			})
 			w.Invalidate()
@@ -369,7 +369,7 @@ func wallpaperErrorText(err error) string {
 		return "无法读取这个文件"
 	}
 	if err != nil {
-		log.Printf("lintel: 壁纸: %v", err)
+		logx.Warnf("lintel: 壁纸: %v", err)
 	}
 	return "无法读取这张壁纸"
 }
@@ -542,7 +542,7 @@ func (a *App) extractSeedCleanup(source func() (string, error), cleanup func(str
 				a.setWallpaperStatus("未找到 matugen，已使用预设颜色")
 				return
 			}
-			log.Printf("lintel: matugen: %v", err)
+			logx.Warnf("lintel: matugen: %v", err)
 			a.setWallpaperStatus("取色失败，已使用预设颜色")
 			return
 		}
@@ -777,7 +777,7 @@ func (p *thumbPool) work() {
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					log.Printf("lintel: 壁纸缩略图失败: %v", r)
+					logx.Warnf("lintel: 壁纸缩略图失败: %v", r)
 				}
 			}()
 			job.run()

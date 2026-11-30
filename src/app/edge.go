@@ -2,12 +2,12 @@ package app
 
 import (
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/shell"
 )
@@ -118,7 +118,7 @@ func (a *App) syncEdgeStrips() {
 			if err := p.placeZone(w.NativeHandle(), "lintel-edge-"+string(side), mygo.Rectangle{
 				X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 			}, rect); err != nil {
-				log.Printf("lintel: 边缘触发层级: %v", err)
+				logx.Warnf("lintel: 边缘触发层级: %v", err)
 			}
 		})
 		w.Show()
@@ -240,7 +240,7 @@ func (a *App) triggerEdge(side shell.EdgeSide, zone shell.EdgeZone) {
 		if nc != nil {
 			go func() {
 				if err := nc.ToggleOverview(); err != nil {
-					log.Printf("lintel: 工作区概览: %v", err)
+					logx.Warnf("lintel: 工作区概览: %v", err)
 				}
 			}()
 		}

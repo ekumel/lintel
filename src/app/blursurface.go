@@ -225,13 +225,14 @@ func (a *App) blurClockPop(on bool) {
 	a.mu.RLock()
 	open := a.clockPop.open
 	barID, widgetID := a.clockPop.bar, a.clockPop.widget
+	anchor, anchorSet := a.clockPop.anchor, a.clockPop.anchorSet
 	a.mu.RUnlock()
 	if !on || !open {
 		a.clockPop.blur.sync(w, false, 0, 0, 0, 0, 0)
 		return
 	}
 	bounds := a.displayBounds()
-	r := a.popupCardRect(barID, widgetID, clockPopWidth, clockPopHeight)
+	r := a.popupCardRect(barID, widgetID, anchor, anchorSet, clockPopWidth, clockPopHeight)
 	a.clockPop.blur.sync(w, true, r.X-bounds.X, r.Y-bounds.Y, clockPopWidth, clockPopHeight, 24)
 }
 
@@ -244,23 +245,24 @@ func (a *App) blurControlPop(on bool) {
 	a.mu.RLock()
 	open := a.controlPop.open
 	barID, widgetID := a.controlPop.bar, a.controlPop.widget
+	anchor, anchorSet := a.controlPop.anchor, a.controlPop.anchorSet
 	a.mu.RUnlock()
 	if !on || !open {
 		a.controlPop.blur.sync(w, false, 0, 0, 0, 0, 0)
 		return
 	}
 	bounds := a.displayBounds()
-	r := a.popupCardRect(barID, widgetID, controlPopWidth, controlPopHeight)
+	r := a.popupCardRect(barID, widgetID, anchor, anchorSet, controlPopWidth, controlPopHeight)
 	a.controlPop.blur.sync(w, true, r.X-bounds.X, r.Y-bounds.Y, controlPopWidth, controlPopHeight, 20)
 }
 
 // popupCardRect is where a widget's popup card sits on the screen.
-func (a *App) popupCardRect(barID, widgetID string, width, height int) shell.Rect {
+func (a *App) popupCardRect(barID, widgetID string, anchor shell.Rect, anchorSet bool, width, height int) shell.Rect {
 	section := settings.SectionCenter
 	if _, w, ok := a.widgetInstance(barID, widgetID); ok {
 		section = w.Section
 	}
-	return a.popupRect(barID, section, width, height)
+	return a.popupRectAt(barID, section, anchor, anchorSet, width, height)
 }
 
 // blurLauncher puts the blur behind the launcher card. The launcher surface

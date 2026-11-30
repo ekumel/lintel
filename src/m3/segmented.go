@@ -106,7 +106,7 @@ func Switch(c *ui.Context, t *Theme, on bool, label string) (ui.Element, bool) {
 		Radius(ShapeFull).
 		AlignItems(ui.Center).
 		Justify(ui.Start).
-		Label("开关：" + label)
+		Label(label)
 
 	if b.Clicked() {
 		on = !on

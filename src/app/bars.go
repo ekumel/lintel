@@ -1,11 +1,11 @@
 package app
 
 import (
-	"log"
 	"math"
 	"strings"
 	"time"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/settings"
 )
 
@@ -782,7 +782,7 @@ func (a *App) saveSettings() {
 	a.cfgDirty = false
 	a.mu.Unlock()
 	if err := cfg.Save(); err != nil {
-		log.Printf("lintel: %v", err)
+		logx.Warnf("lintel: %v", err)
 	}
 }
 

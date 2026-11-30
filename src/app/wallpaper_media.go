@@ -8,7 +8,6 @@ import (
 	"image"
 	"image/png"
 	"io"
-	"log"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -19,6 +18,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/media"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/wallpaper"
@@ -175,12 +175,12 @@ func scaleArt(ctx context.Context, path string, size image.Point) (*wallpaper.Ar
 	defer cancel()
 	raw, err := media.ScaleCoverPNG(sctx, path, size.X, size.Y)
 	if err != nil {
-		log.Printf("lintel: 壁纸缩放 %s: %v", filepath.Base(path), err)
+		logx.Warnf("lintel: 壁纸缩放 %s: %v", filepath.Base(path), err)
 		return nil, false
 	}
 	scaled, err := wallpaper.Decode(raw, wallpaperThumbSide)
 	if err != nil {
-		log.Printf("lintel: 壁纸缩放 %s: %v", filepath.Base(path), err)
+		logx.Warnf("lintel: 壁纸缩放 %s: %v", filepath.Base(path), err)
 		return nil, false
 	}
 	return scaled, true
@@ -201,12 +201,12 @@ func convertedArt(ctx context.Context, raw []byte, size image.Point) (*wallpaper
 	defer cancel()
 	scaledRaw, err := media.ScaleCoverPNGBytes(sctx, raw, size.X, size.Y)
 	if err != nil {
-		log.Printf("lintel: 壁纸缩放: %v", err)
+		logx.Warnf("lintel: 壁纸缩放: %v", err)
 		return art, nil
 	}
 	scaled, err := wallpaper.Decode(scaledRaw, wallpaperThumbSide)
 	if err != nil {
-		log.Printf("lintel: 壁纸缩放: %v", err)
+		logx.Warnf("lintel: 壁纸缩放: %v", err)
 		return art, nil
 	}
 	return scaled, nil
@@ -511,7 +511,7 @@ func (a *App) runWallpaperFrames(ctx context.Context, src media.Source, seq uint
 			frame, err := src.Next()
 			if err != nil {
 				if !errors.Is(err, io.EOF) && !errors.Is(err, media.ErrClosed) && ctx.Err() == nil {
-					log.Printf("lintel: 壁纸帧: %v", err)
+					logx.Warnf("lintel: 壁纸帧: %v", err)
 				}
 				return
 			}

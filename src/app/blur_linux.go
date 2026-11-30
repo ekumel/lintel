@@ -14,7 +14,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"log"
 	"math"
 	"runtime"
 	"sync"
@@ -22,6 +21,8 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+
+	"github.com/ekumel/lintel/src/logx"
 )
 
 // The C structures libwayland reads while it marshals a request.
@@ -363,7 +364,7 @@ func blurBoundState() *blurBackendState {
 	blurOnce.Do(func() {
 		blurInst, blurErr = newBlurBackendState()
 		if blurErr != nil {
-			log.Printf("lintel: 背景模糊不可用: %v", blurErr)
+			logx.Warnf("lintel: 背景模糊不可用: %v", blurErr)
 		}
 	})
 	return blurInst
@@ -730,23 +731,16 @@ func (s *blurBackendState) forget(surface uintptr) {
 	}
 }
 
-// clearRegion takes the blur off a surface.
+// clearRegion takes the blur off a surface and releases its effect. The
+// effect has to go away with the blur: once its wl_surface is destroyed the
+// compositor keeps the effect object but answers any later set_blur_region
+// with the surface_destroyed protocol error (wl_display.error), which kills
+// the whole connection. GDK recycles freed surface proxies, so keeping the
+// effect cached by surface address would eventually hit that error. The
+// protocol removes the effect regions on the next commit, so no explicit
+// NULL set_blur_region is needed here.
 func (s *blurBackendState) clearRegion(surface uintptr) {
-	s.mu.Lock()
-	effect, ok := s.effects[surface]
-	s.mu.Unlock()
-	if !ok {
-		return
-	}
-	s.setBlurRegion(effect, 0)
-	s.mu.Lock()
-	if region := s.regions[effect]; region != 0 {
-		delete(s.regions, effect)
-		s.mu.Unlock()
-		s.destroyRegion(region)
-		return
-	}
-	s.mu.Unlock()
+	s.forget(surface)
 }
 
 // linuxBlurBackend is the Wayland backend of the blur protocol.

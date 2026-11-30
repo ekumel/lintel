@@ -3,13 +3,14 @@ package app
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/osd"
 	"github.com/ekumel/lintel/src/settings"
@@ -222,7 +223,7 @@ func (a *App) placeOSD() {
 		if err := p.placeZone(w.NativeHandle(), "lintel-osd", mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, rect); err != nil {
-			log.Printf("lintel: 屏上显示层级: %v", err)
+			logx.Warnf("lintel: 屏上显示层级: %v", err)
 		}
 	})
 }
@@ -295,11 +296,16 @@ func (a *App) osdView(c *ui.Context) ui.Element {
 	a.mu.RUnlock()
 
 	title, value, icon := osdText(ev)
-	card := ui.Box(c).Fill().Padding(16).
-		Radius(m3.ShapeXL).
-		Background(th.Scheme.SurfaceContainerHigh).
-		Border(1, th.Scheme.OutlineVariant).
-		Shadow(0, 4, 18, 0, m3.WithAlpha(th.Scheme.Shadow, 40))
+	card := components.PopupCard(c, th, components.PopupSpec{
+		Radius:      m3.ShapeXL,
+		Padding:     16,
+		Alpha:       255,
+		BorderWidth: 1,
+		BorderColor: th.Scheme.OutlineVariant,
+		ShadowY:     4,
+		ShadowBlur:  18,
+		ShadowColor: m3.WithAlpha(th.Scheme.Shadow, 40),
+	})
 	card.Children(func() {
 		col := ui.Column(c).Fill().Gap(10)
 		col.Children(func() {

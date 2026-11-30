@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/settings"
 )
 
@@ -37,7 +37,7 @@ func (a *App) loadAppearance() {
 
 	if cfg.Appearance.IconTheme != "" {
 		if err := applyIconTheme(cfg.Appearance.IconTheme); err != nil {
-			log.Printf("lintel: icon theme %q: %v", cfg.Appearance.IconTheme, err)
+			logx.Warnf("lintel: icon theme %q: %v", cfg.Appearance.IconTheme, err)
 		}
 	}
 	a.loadFontFamilies()
@@ -122,6 +122,17 @@ func (a *App) setFontScale(scale int) {
 	a.applyAppearance()
 }
 
+// setMatugenTemplates turns the user's matugen templates on or off. Enabling
+// it runs the templates once with the current seed, even when the palette
+// itself does not change.
+func (a *App) setMatugenTemplates(on bool) {
+	a.updateSettings(func(s *settings.Settings) { s.Appearance.MatugenTemplates = on })
+	a.mu.Lock()
+	a.matugenKey = ""
+	a.mu.Unlock()
+	a.applyAppearance()
+}
+
 // applyAppearance rebuilds the cached theme and repaints every window. Both
 // font settings take effect immediately, without a restart.
 func (a *App) applyAppearance() {
@@ -154,7 +165,7 @@ func iconThemeNames(themes []iconTheme) []string {
 func (a *App) setIconTheme(dir string) {
 	a.updateSettings(func(s *settings.Settings) { s.Appearance.IconTheme = dir })
 	if err := applyIconTheme(dir); err != nil {
-		log.Printf("lintel: icon theme %q: %v", dir, err)
+		logx.Warnf("lintel: icon theme %q: %v", dir, err)
 	}
 	// Icons are cached by file path, so a new theme must not reuse them.
 	a.mu.Lock()

@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
@@ -118,7 +119,7 @@ func (a *App) barListCard(c *ui.Context, th *m3.Theme, cfg settings.Settings, se
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(4)
 		col.Children(func() {
-			settingSection(c, th, "bars", "条栏列表")
+			components.SettingSection(c, th, "bars", "条栏列表")
 			ui.Box(c).Height(4)
 			if len(cfg.Bars) == 0 {
 				th.TextColor(c, "还没有条栏", m3.BodySmall, th.Scheme.OnSurfaceVariant).PaddingY(6)
@@ -196,7 +197,7 @@ func (a *App) barListRow(c *ui.Context, th *m3.Theme, index int, bar settings.Ba
 				if armed {
 					tooltip = "再次点击确认删除"
 				}
-				a.barIconButton(c, th, "delete", tooltip, armed, func() { a.removeBar(bar.ID) })
+				m3.IconButtonTone(c, th, "delete", tooltip, m3.MinTarget, 20, false, armed, func() { a.removeBar(bar.ID) })
 			})
 		})
 
@@ -227,7 +228,7 @@ func barDisplayName(index int, bar settings.Bar) string {
 // the app, so the input keeps the text the user typed across redraws.
 func (a *App) barRenameButton(c *ui.Context, th *m3.Theme, bar settings.Bar) ui.Element {
 	open, draft := a.barRenameState(bar.ID)
-	btn := a.barIconButton(c, th, "edit", "重命名条栏", false, func() {
+	btn := m3.IconButtonTone(c, th, "edit", "重命名条栏", m3.MinTarget, 20, false, false, func() {
 		a.beginBarRename(bar.ID, bar.Name)
 	})
 	ui.PopoverBase(c, btn, open, func(panel ui.Element) {
@@ -259,71 +260,6 @@ func (a *App) barRenameButton(c *ui.Context, th *m3.Theme, bar settings.Bar) ui.
 		})
 	})
 	return btn
-}
-
-// barIconButton is the round icon button used by the bar list. It stays
-// transparent until hovered; an armed delete switches to the error container
-// so the second click is obvious. The widget rows use the smaller variant.
-func (a *App) barIconButton(c *ui.Context, th *m3.Theme, icon, tooltip string, danger bool, onClick func()) ui.Element {
-	return a.barIconButtonSized(c, th, icon, tooltip, 48, 20, danger, onClick)
-}
-
-// barIconButtonSized is barIconButton at a custom target size.
-func (a *App) barIconButtonSized(c *ui.Context, th *m3.Theme, icon, tooltip string, size, iconSize float32, danger bool, onClick func()) ui.Element {
-	bg := ui.Transparent
-	fg := th.Scheme.OnSurfaceVariant
-	if danger {
-		bg = th.Scheme.ErrorContainer
-		fg = th.Scheme.OnErrorContainer
-	}
-	b := ui.ButtonBase(c).
-		Width(size).
-		Height(size).
-		Radius(m3.ShapeFull).
-		Background(bg).
-		AlignItems(ui.Center).
-		Justify(ui.Center).
-		Label(tooltip).
-		Tooltip(tooltip).
-		OnClick(onClick).
-		Transition(m3.ColorTransition())
-	if b.Hovered() && !danger {
-		b = b.Background(m3.StateLayer(ui.Transparent, th.Scheme.OnSurface, m3.StateHover))
-	}
-	if b.Pressed() && !danger {
-		b = b.Background(m3.StateLayer(ui.Transparent, th.Scheme.OnSurface, m3.StatePress))
-	}
-	b.Children(func() {
-		icons.El(c, icon, iconSize, fg)
-	})
-	return b
-}
-
-// barIconButtonQuiet is a bar icon button without the hover tooltip. The
-// widget row uses it for its two small actions: the buttons are close
-// together, and a tooltip would cover the row while the pointer moves from
-// one to the other.
-func (a *App) barIconButtonQuiet(c *ui.Context, th *m3.Theme, icon, label string, size, iconSize float32, onClick func()) ui.Element {
-	b := ui.ButtonBase(c).
-		Width(size).
-		Height(size).
-		Radius(m3.ShapeFull).
-		Background(ui.Transparent).
-		AlignItems(ui.Center).
-		Justify(ui.Center).
-		Label(label).
-		OnClick(onClick).
-		Transition(m3.ColorTransition())
-	if b.Hovered() {
-		b = b.Background(m3.StateLayer(ui.Transparent, th.Scheme.OnSurface, m3.StateHover))
-	}
-	if b.Pressed() {
-		b = b.Background(m3.StateLayer(ui.Transparent, th.Scheme.OnSurface, m3.StatePress))
-	}
-	b.Children(func() {
-		icons.El(c, icon, iconSize, th.Scheme.OnSurfaceVariant)
-	})
-	return b
 }
 
 // addBarButton is the full-width button at the foot of the bar list.
@@ -366,14 +302,14 @@ func (a *App) barConfigCard(c *ui.Context, th *m3.Theme, _ int, bar settings.Bar
 func (a *App) barGeneralSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 	col := ui.Column(c).FillWidth().Gap(12)
 	col.Children(func() {
-		settingSection(c, th, "bars", "通用")
+		components.SettingSection(c, th, "bars", "通用")
 
-		settingSwitch(c, th, "启用", bar.IsEnabled(), func(on bool) {
+		components.SettingSwitch(c, th, "启用", bar.IsEnabled(), func(on bool) {
 			a.setBarEnabled(bar.ID, on)
 		})
 
 		selected := barPositionIndex(bar.Position)
-		next := settingSegment(c, th, "位置", barPositionLabels, selected, rowWideWidth)
+		next := components.SettingSegment(c, th, "位置", barPositionLabels, selected, components.RowWideWidth)
 		if next != selected {
 			a.setBarPosition(bar.ID, settings.BarPositions()[next])
 		}
@@ -389,7 +325,7 @@ func (a *App) barGeneralSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 			}, func(value float64) string { return fmt.Sprintf("%.0f DIP", value) })
 
 		selected = barLayoutIndex(bar.LayoutMode())
-		next = settingSegment(c, th, "条栏布局", barLayoutLabels, selected, rowWideWidth)
+		next = components.SettingSegment(c, th, "条栏布局", barLayoutLabels, selected, components.RowWideWidth)
 		if next != selected {
 			a.setBarLayout(bar.ID, barLayoutModes[next])
 		}
@@ -405,17 +341,17 @@ func (a *App) barGeneralSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 		}
 
 		selected = barAutoHideIndex(bar.AutoHideMode())
-		next = settingSegment(c, th, "自动隐藏", barAutoHideLabels, selected, rowWideWidth)
+		next = components.SettingSegment(c, th, "自动隐藏", barAutoHideLabels, selected, components.RowWideWidth)
 		if next != selected {
 			a.setBarAutoHide(bar.ID, barAutoHideModes[next])
 		}
 
-		settingSwitch(c, th, "窗口边界", bar.ReservesSpace(), func(on bool) {
+		components.SettingSwitch(c, th, "窗口边界", bar.ReservesSpace(), func(on bool) {
 			a.setBarReserveSpace(bar.ID, on)
 		})
 
 		selected = barLayerIndex(bar.LayerMode())
-		next = settingSegment(c, th, "Wayland 层级", barLayerLabels, selected, rowWideWidth)
+		next = components.SettingSegment(c, th, "Wayland 层级", barLayerLabels, selected, components.RowWideWidth)
 		if next != selected {
 			a.setBarLayer(bar.ID, barLayerModes[next])
 		}
@@ -429,7 +365,7 @@ func (a *App) barLayoutSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 	start, end := bar.Gaps()
 	col := ui.Column(c).FillWidth().Gap(12)
 	col.Children(func() {
-		settingSection(c, th, "widgets", "布局间距")
+		components.SettingSection(c, th, "widgets", "布局间距")
 
 		a.settingSlider(c, th, bar.ID+"/gap", "空白间距",
 			float64(bar.Gap), 0, settings.MaxBarGap, 1, func(value float64) {
@@ -498,7 +434,7 @@ func (a *App) barGapTile(c *ui.Context, th *m3.Theme, bar settings.Bar, label st
 func (a *App) barShapeSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 	col := ui.Column(c).FillWidth().Gap(12)
 	col.Children(func() {
-		settingSection(c, th, "overview", "形状")
+		components.SettingSection(c, th, "overview", "形状")
 
 		a.settingSlider(c, th, bar.ID+"/radius", "圆角",
 			float64(bar.Radius), 0, settings.MaxBarCorner, 1, func(value float64) {
@@ -544,7 +480,7 @@ func (a *App) barShapeSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 func (a *App) barAppearanceSection(c *ui.Context, th *m3.Theme, bar settings.Bar) {
 	col := ui.Column(c).FillWidth().Gap(12)
 	col.Children(func() {
-		settingSection(c, th, "palette", "外观")
+		components.SettingSection(c, th, "palette", "外观")
 
 		widgetMax := settings.MaxWidgetSize
 		if widgetMax > bar.BarWidth() {
@@ -571,7 +507,7 @@ func (a *App) barAppearanceSection(c *ui.Context, th *m3.Theme, bar settings.Bar
 				a.setBarWidgetBorderColor(bar.ID, colorRoleValue(value))
 			})
 
-		settingSwitch(c, th, "挂件胶囊", bar.WidgetCapsule, func(on bool) {
+		components.SettingSwitch(c, th, "挂件胶囊", bar.WidgetCapsule, func(on bool) {
 			a.setBarWidgetCapsule(bar.ID, on)
 		})
 		if bar.WidgetCapsule {
@@ -690,7 +626,7 @@ func (a *App) barWidgetsCard(c *ui.Context, th *m3.Theme, cfg settings.Settings,
 			continue
 		}
 		m3.Card(c, th, func() {
-			settingSection(c, th, "widgets", "条栏挂件")
+			components.SettingSection(c, th, "widgets", "条栏挂件")
 			ui.Box(c).Height(12)
 			// The columns start at the same height, so the one with more
 			// widgets reaches further down instead of reaching over the
@@ -841,11 +777,11 @@ func (a *App) widgetRow(c *ui.Context, th *m3.Theme, bar settings.Bar, w setting
 			th.TextColor(c, def.Label, m3.LabelMedium, th.Scheme.OnSurface)
 			ui.Spacer(c).Grow(1)
 			if w.Settings {
-				a.barIconButtonQuiet(c, th, "settings", "配置挂件", 32, 16, func() {
+				m3.IconButtonQuiet(c, th, "settings", "配置挂件", 32, 16, func() {
 					a.openWidgetDetail(bar.ID, w.ID)
 				})
 			}
-			a.barIconButtonQuiet(c, th, "close", "移除挂件", 32, 16, func() { a.removeWidget(bar.ID, w.ID) })
+			m3.IconButtonQuiet(c, th, "close", "移除挂件", 32, 16, func() { a.removeWidget(bar.ID, w.ID) })
 		})
 	})
 }

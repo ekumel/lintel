@@ -1,11 +1,10 @@
 package app
 
 import (
-	"log"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/shell"
 )
@@ -109,7 +108,7 @@ func (a *App) syncScreenCorners() {
 			mygo.RunOnMain(func() {
 				if err := p.placeOverlay(w.NativeHandle(), screenCornerNamespace, bounds,
 					shell.Rect{W: bounds.Width, H: bounds.Height}, layerKeyboardNone); err != nil {
-					log.Printf("lintel: 屏幕圆角: %v", err)
+					logx.Warnf("lintel: 屏幕圆角: %v", err)
 				}
 			})
 			w.ShowInactive()
@@ -123,7 +122,7 @@ func (a *App) syncScreenCorners() {
 			mygo.RunOnMain(func() {
 				if err := p.placeOverlay(w.NativeHandle(), screenCornerNamespace, bounds,
 					shell.Rect{W: bounds.Width, H: bounds.Height}, layerKeyboardNone); err != nil {
-					log.Printf("lintel: 屏幕圆角: %v", err)
+					logx.Warnf("lintel: 屏幕圆角: %v", err)
 				}
 			})
 		}

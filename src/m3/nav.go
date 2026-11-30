@@ -54,6 +54,10 @@ type RailSpec struct {
 	OnSelect func(id string)
 	// OnToggle is called when the user folds or unfolds the rail.
 	OnToggle func()
+	// ExpandLabel and CollapseLabel are the accessibility names and
+	// tooltips of the toggle. The caller owns the copy.
+	ExpandLabel   string
+	CollapseLabel string
 }
 
 // Rail builds a navigation rail. Its width, its labels and the pill that
@@ -79,7 +83,7 @@ func Rail(c *ui.Context, t *Theme, spec RailSpec) ui.Element {
 		Padding(railPad)
 
 	rail.Children(func() {
-		railToggle(c, t, p, spec.Expanded, spec.OnToggle)
+		railToggle(c, t, p, spec.Expanded, spec.ExpandLabel, spec.CollapseLabel, spec.OnToggle)
 
 		ui.Box(c).Height(12)
 
@@ -110,10 +114,10 @@ func Rail(c *ui.Context, t *Theme, spec RailSpec) ui.Element {
 
 // railToggle is the button at the top of the rail. It folds the rail and
 // swaps between the plain and the open mark while the rail moves.
-func railToggle(c *ui.Context, t *Theme, p float32, expanded bool, onToggle func()) {
-	name := "展开侧栏"
+func railToggle(c *ui.Context, t *Theme, p float32, expanded bool, expandLabel, collapseLabel string, onToggle func()) {
+	name := expandLabel
 	if expanded {
-		name = "收起侧栏"
+		name = collapseLabel
 	}
 
 	b := ui.ButtonBase(c).

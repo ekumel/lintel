@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
 )
@@ -57,14 +58,14 @@ func (a *App) clockWidgetSettings(c *ui.Context, th *m3.Theme, bar settings.Bar,
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "clock", "显示")
-			settingSwitch(c, th, "24 小时制", w.Config.Clock.Use24h, func(on bool) {
+			components.SettingSection(c, th, "clock", "显示")
+			components.SettingSwitch(c, th, "24 小时制", w.Config.Clock.Use24h, func(on bool) {
 				a.setWidgetClockUse24h(bar.ID, w.ID, on)
 			})
-			settingSwitch(c, th, "显示秒", w.Config.Clock.Seconds, func(on bool) {
+			components.SettingSwitch(c, th, "显示秒", w.Config.Clock.Seconds, func(on bool) {
 				a.setWidgetClockSeconds(bar.ID, w.ID, on)
 			})
-			settingSwitch(c, th, "显示日期", w.Config.Clock.Date, func(on bool) {
+			components.SettingSwitch(c, th, "显示日期", w.Config.Clock.Date, func(on bool) {
 				a.setWidgetClockDate(bar.ID, w.ID, on)
 			})
 		})
@@ -73,8 +74,8 @@ func (a *App) clockWidgetSettings(c *ui.Context, th *m3.Theme, bar settings.Bar,
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "widgets", "浮窗")
-			settingSwitch(c, th, "点击弹出浮窗", w.Popout, func(on bool) {
+			components.SettingSection(c, th, "widgets", "浮窗")
+			components.SettingSwitch(c, th, "点击弹出浮窗", w.Popout, func(on bool) {
 				a.setWidgetPopout(bar.ID, w.ID, on)
 			})
 		})
@@ -87,18 +88,18 @@ func (a *App) controlWidgetSettings(c *ui.Context, th *m3.Theme, bar settings.Ba
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "settings", "浮窗")
-			settingSwitch(c, th, "显示亮度", !w.Config.Control.HideBrightness, func(on bool) {
+			components.SettingSection(c, th, "settings", "浮窗")
+			components.SettingSwitch(c, th, "显示亮度", !w.Config.Control.HideBrightness, func(on bool) {
 				a.updateWidget(bar.ID, w.ID, func(w *settings.Widget) {
 					w.Config.Control.HideBrightness = !on
 				})
 			})
-			settingSwitch(c, th, "显示音频输入", !w.Config.Control.HideInput, func(on bool) {
+			components.SettingSwitch(c, th, "显示音频输入", !w.Config.Control.HideInput, func(on bool) {
 				a.updateWidget(bar.ID, w.ID, func(w *settings.Widget) {
 					w.Config.Control.HideInput = !on
 				})
 			})
-			settingSwitch(c, th, "显示快捷按钮", !w.Config.Control.HideQuick, func(on bool) {
+			components.SettingSwitch(c, th, "显示快捷按钮", !w.Config.Control.HideQuick, func(on bool) {
 				a.updateWidget(bar.ID, w.ID, func(w *settings.Widget) {
 					w.Config.Control.HideQuick = !on
 				})

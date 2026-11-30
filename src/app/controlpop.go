@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -12,9 +11,12 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
+	"github.com/ekumel/lintel/src/shell"
 	"github.com/ekumel/lintel/src/system"
 )
 
@@ -26,6 +28,10 @@ type controlPopState struct {
 	// bar and widget name the control widget the popup follows.
 	bar    string
 	widget string
+	// anchor is the widget's screen rectangle when the popup opened. When
+	// anchorSet is false the card falls back to the widget's bar section.
+	anchor    shell.Rect
+	anchorSet bool
 	// anim is the spring of the card.
 	anim *popAnim
 	// blur is the region currently set on the card surface.
@@ -74,7 +80,7 @@ func (a *App) controlPopWindow() *mygo.Window {
 
 // toggleControlPop opens the popup for the widget, or closes it when the
 // same widget is already showing it.
-func (a *App) toggleControlPop(barID, widgetID string) {
+func (a *App) toggleControlPop(c *ui.Context, barID, widgetID string) {
 	a.mu.RLock()
 	open := a.controlPop.open && a.controlPop.bar == barID && a.controlPop.widget == widgetID
 	a.mu.RUnlock()
@@ -82,20 +88,23 @@ func (a *App) toggleControlPop(barID, widgetID string) {
 		a.hideControlPop()
 		return
 	}
-	a.showControlPop(barID, widgetID)
+	a.showControlPop(c, barID, widgetID)
 }
 
-func (a *App) showControlPop(barID, widgetID string) {
+func (a *App) showControlPop(c *ui.Context, barID, widgetID string) {
 	w := a.controlPopWindow()
 	if w == nil {
 		return
 	}
+	anchor, anchorSet := a.widgetAnchor(c, barID, widgetID)
 	a.hideClockPop()
 	sys := a.systemSnapshot()
 	a.mu.Lock()
 	a.controlPop.open = true
 	a.controlPop.bar = barID
 	a.controlPop.widget = widgetID
+	a.controlPop.anchor = anchor
+	a.controlPop.anchorSet = anchorSet
 	a.controlPop.brightness = float64(sys.Brightness.Percent)
 	a.controlPop.volume = float64(sys.Audio.Volume)
 	a.mu.Unlock()
@@ -166,7 +175,7 @@ func (a *App) placeControlPop() {
 		if err := p.placePopup(w.NativeHandle(), "lintel-control", mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, bounds); err != nil {
-			log.Printf("lintel: 控制中心浮窗层级: %v", err)
+			logx.Warnf("lintel: 控制中心浮窗层级: %v", err)
 		}
 	})
 }
@@ -179,6 +188,7 @@ func (a *App) controlPopView(c *ui.Context) ui.Element {
 
 	a.mu.RLock()
 	barID, widgetID := a.controlPop.bar, a.controlPop.widget
+	anchor, anchorSet := a.controlPop.anchor, a.controlPop.anchorSet
 	a.mu.RUnlock()
 
 	cfg := settings.WidgetConfig{}
@@ -190,7 +200,7 @@ func (a *App) controlPopView(c *ui.Context) ui.Element {
 	sys := a.systemSnapshot()
 
 	bounds := a.displayBounds()
-	r := a.popupRect(barID, section, controlPopWidth, controlPopHeight)
+	r := a.popupRectAt(barID, section, anchor, anchorSet, controlPopWidth, controlPopHeight)
 	root := ui.Box(c).Fill()
 	root.Children(func() {
 		backdrop := ui.Box(c).Fill().Background(ui.Transparent)
@@ -204,18 +214,21 @@ func (a *App) controlPopView(c *ui.Context) ui.Element {
 	})
 
 	root.Children(func() {
-		card := ui.Box(c).
-			Width(float32(controlPopWidth)).
-			Height(float32(controlPopHeight)).
-			Absolute().
-			Left(float32(r.X-bounds.X)).
-			Top(float32(r.Y-bounds.Y)).
-			Padding(16).
-			Radius(m3.ShapeXL).
-			Background(m3.WithAlpha(th.Scheme.SurfaceContainerHigh, a.blurAlpha(255))).
-			Border(1, th.Scheme.OutlineVariant).
-			Shadow(0, 4, 18, 0, m3.WithAlpha(th.Scheme.Shadow, 40)).
-			Transition(m3.ColorTransition())
+		card := components.PopupCard(c, th, components.PopupSpec{
+			Width:       float32(controlPopWidth),
+			Height:      float32(controlPopHeight),
+			Absolute:    true,
+			X:           float32(r.X - bounds.X),
+			Y:           float32(r.Y - bounds.Y),
+			Radius:      m3.ShapeXL,
+			Padding:     16,
+			Alpha:       a.blurAlpha(255),
+			BorderWidth: 1,
+			BorderColor: th.Scheme.OutlineVariant,
+			ShadowY:     4,
+			ShadowBlur:  18,
+			ShadowColor: m3.WithAlpha(th.Scheme.Shadow, 40),
+		})
 
 		card.Children(func() {
 			col := ui.Column(c).Fill().Gap(10).Key(popAnimKey)
@@ -646,7 +659,7 @@ func (a *App) toggleCaffeine() {
 	if err := cmd.Start(); err != nil {
 		cancel()
 		a.mu.Unlock()
-		log.Printf("lintel: caffeine: %v", err)
+		logx.Warnf("lintel: caffeine: %v", err)
 		return
 	}
 	a.caffeine = true

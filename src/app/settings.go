@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/shell"
@@ -110,7 +110,7 @@ func (a *App) updateSettings(mutate func(*settings.Settings)) {
 	started := a.started
 	a.mu.Unlock()
 	if err := cfg.Save(); err != nil {
-		log.Printf("lintel: %v", err)
+		logx.Warnf("lintel: %v", err)
 	}
 	if started {
 		a.reconfigureOSD()

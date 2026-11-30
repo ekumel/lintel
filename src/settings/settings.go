@@ -770,6 +770,13 @@ const (
 	DefaultLauncherOpacity = 1.0
 	MinLauncherOpacity     = 0.1
 	MaxLauncherOpacity     = 1.0
+
+	// DefaultLauncherSearchOpacity is the alpha of the search box inside the
+	// launcher. It is independent of the launcher card so the box can recede
+	// while the card stays opaque.
+	DefaultLauncherSearchOpacity = 1.0
+	MinLauncherSearchOpacity     = 0.1
+	MaxLauncherSearchOpacity     = 1.0
 )
 
 // Launcher holds where the application launcher appears and how it lays out
@@ -787,6 +794,8 @@ type Launcher struct {
 	// ShadowColor is the colour role of the launcher shadow.
 	ShadowColor string  `json:"shadowColor,omitempty"`
 	Opacity     float64 `json:"opacity,omitempty"`
+	// SearchOpacity is the alpha of the search box, independent of the card.
+	SearchOpacity float64 `json:"searchOpacity,omitempty"`
 }
 
 // PositionMode returns the nine-way placement, defaulting to the center.
@@ -863,7 +872,7 @@ func (s Settings) Migrated() bool { return s.migrated }
 
 // CurrentVersion is the schema version this build writes. A file with a
 // lower version is migrated on load.
-const CurrentVersion = 13
+const CurrentVersion = 14
 
 var presetSeeds = map[string]string{
 	"dark":   "#6a4eaa",
@@ -921,22 +930,24 @@ func Default() Settings {
 			Sort:           SortNameAsc,
 		},
 		Launcher: Launcher{
-			Position:    LauncherCenter,
-			Mode:        LauncherGrid,
-			Search:      LauncherTop,
-			Width:       DefaultLauncherWidth,
-			Height:      DefaultLauncherHeight,
-			Columns:     DefaultLauncherColumns,
-			BorderWidth: DefaultLauncherBorderWidth,
-			ShadowSize:  DefaultLauncherShadowSize,
-			Opacity:     DefaultLauncherOpacity,
+			Position:      LauncherCenter,
+			Mode:          LauncherGrid,
+			Search:        LauncherTop,
+			Width:         DefaultLauncherWidth,
+			Height:        DefaultLauncherHeight,
+			Columns:       DefaultLauncherColumns,
+			BorderWidth:   DefaultLauncherBorderWidth,
+			ShadowSize:    DefaultLauncherShadowSize,
+			Opacity:       DefaultLauncherOpacity,
+			SearchOpacity: DefaultLauncherSearchOpacity,
 		},
 		Dashboard: Dashboard{
-			Width:       DefaultDashboardWidth,
-			Height:      DefaultDashboardHeight,
-			BorderWidth: DefaultDashboardBorderWidth,
-			ShadowSize:  DefaultDashboardShadowSize,
-			Opacity:     DefaultDashboardOpacity,
+			Width:             DefaultDashboardWidth,
+			Height:            DefaultDashboardHeight,
+			BorderWidth:       DefaultDashboardBorderWidth,
+			ShadowSize:        DefaultDashboardShadowSize,
+			Opacity:           DefaultDashboardOpacity,
+			ForegroundOpacity: DefaultDashboardForegroundOpacity,
 		},
 		Edge: Edge{},
 		Notifications: Notifications{
@@ -1089,6 +1100,10 @@ func normalizeLauncher(l Launcher) Launcher {
 		l.Opacity = DefaultLauncherOpacity
 	}
 	l.Opacity = clampFloat(l.Opacity, MinLauncherOpacity, MaxLauncherOpacity)
+	if l.SearchOpacity <= 0 {
+		l.SearchOpacity = DefaultLauncherSearchOpacity
+	}
+	l.SearchOpacity = clampFloat(l.SearchOpacity, MinLauncherSearchOpacity, MaxLauncherSearchOpacity)
 	return l
 }
 
@@ -1114,17 +1129,25 @@ const (
 	DefaultDashboardOpacity = 0.92
 	MinDashboardOpacity     = 0.1
 	MaxDashboardOpacity     = 1.0
+
+	// DefaultDashboardForegroundOpacity is the alpha of the cards inside the
+	// dashboard. It is separate from the card so the foreground can recede
+	// while the dashboard background keeps its own transparency.
+	DefaultDashboardForegroundOpacity = 1.0
+	MinDashboardForegroundOpacity     = 0.1
+	MaxDashboardForegroundOpacity     = 1.0
 )
 
 // Dashboard holds the size and the decoration of the dashboard card.
 type Dashboard struct {
-	Width       int     `json:"width,omitempty"`
-	Height      int     `json:"height,omitempty"`
-	BorderWidth int     `json:"borderWidth"`
-	BorderColor string  `json:"borderColor,omitempty"`
-	ShadowSize  int     `json:"shadowSize"`
-	ShadowColor string  `json:"shadowColor,omitempty"`
-	Opacity     float64 `json:"opacity,omitempty"`
+	Width             int     `json:"width,omitempty"`
+	Height            int     `json:"height,omitempty"`
+	BorderWidth       int     `json:"borderWidth"`
+	BorderColor       string  `json:"borderColor,omitempty"`
+	ShadowSize        int     `json:"shadowSize"`
+	ShadowColor       string  `json:"shadowColor,omitempty"`
+	Opacity           float64 `json:"opacity,omitempty"`
+	ForegroundOpacity float64 `json:"foregroundOpacity,omitempty"`
 }
 
 // normalizeDashboard fills zero values with defaults, validates colours and
@@ -1159,6 +1182,10 @@ func normalizeDashboard(d Dashboard) Dashboard {
 		d.Opacity = DefaultDashboardOpacity
 	}
 	d.Opacity = clampFloat(d.Opacity, MinDashboardOpacity, MaxDashboardOpacity)
+	if d.ForegroundOpacity <= 0 {
+		d.ForegroundOpacity = DefaultDashboardForegroundOpacity
+	}
+	d.ForegroundOpacity = clampFloat(d.ForegroundOpacity, MinDashboardForegroundOpacity, MaxDashboardForegroundOpacity)
 	return d
 }
 
@@ -1342,6 +1369,9 @@ type Appearance struct {
 	// ScreenRadius rounds the four corners of every output with a dark
 	// mask, in DIP. Zero leaves the screen square.
 	ScreenRadius int `json:"screenRadius,omitempty"`
+	// MatugenTemplates runs the user's matugen templates whenever lintel
+	// rebuilds its palette. The templates live in ~/.config/matugen.
+	MatugenTemplates bool `json:"matugenTemplates,omitempty"`
 }
 
 // FontFamilyOr returns the configured family or the built-in default.
@@ -1659,7 +1689,10 @@ func clampOverride(r int) int {
 // version. Version 12 adds the rounded-screen radius; zero leaves the
 // corners square, so the migration only bumps the version too. Version 13
 // adds the wallpaper's frame rate cap and fill mode; both have a default,
-// so the migration only bumps the version as well.
+// so the migration only bumps the version as well. Version 14 adds the
+// matugen template switch and the dashboard foreground / launcher search
+// opacities; the normaliser fills their defaults, so this only bumps the
+// version.
 func (s *Settings) migrate() {
 	if s.Version >= CurrentVersion {
 		return

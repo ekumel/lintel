@@ -52,7 +52,11 @@ func blurSurfaceCorners(handle uintptr, x, y, w, h, topLeft, topRight, bottomRig
 	blurBackend.setRegionRounded(handle, x, y, w, h, topLeft, topRight, bottomRight, bottomLeft)
 }
 
-// blurClear removes the blur request of the surface of the given GTK widget.
+// blurClear removes the blur of the surface of the given GTK widget and
+// releases its background effect object. Keeping the effect across a hide is
+// unsafe: GDK can destroy the wl_surface while the window is hidden, and the
+// compositor then answers the next set_blur_region on that effect with a
+// protocol error that disconnects the client.
 func blurClear(handle uintptr) {
 	if blurBackend == nil || handle == 0 {
 		return

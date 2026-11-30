@@ -5,7 +5,8 @@ package app
 
 import (
 	"context"
-	"log"
+	"errors"
+	"fmt"
 	"os/exec"
 	"sync"
 	"time"
@@ -13,7 +14,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
+	"github.com/ekumel/lintel/src/matugen"
 	"github.com/ekumel/lintel/src/media"
 	"github.com/ekumel/lintel/src/niri"
 	"github.com/ekumel/lintel/src/player"
@@ -46,6 +49,9 @@ type barWindow struct {
 	blurRect  shell.Rect
 	blurSet   bool
 	blurTried bool
+	// widgetHandles identify each widget inside the bar so a popup can
+	// follow the widget's real box instead of its section.
+	widgetHandles map[string]*ui.Handle
 }
 
 // App owns the bar windows, the settings window, the two background clients
@@ -60,6 +66,13 @@ type App struct {
 	dark       bool
 	now        time.Time
 	version    string
+	// matugenKey is the seed/mode/scheme key of the last template run. It
+	// dedupes palette rebuilds that do not change the source color.
+	matugenKey string
+	// matugenMu serialises template runs so the newest request is the last
+	// one to write; matugenSeq identifies that request.
+	matugenMu  sync.Mutex
+	matugenSeq uint64
 
 	bars        map[string]*barWindow
 	settingsWin *mygo.Window
@@ -186,7 +199,7 @@ type App struct {
 func New(version string) *App {
 	cfg, err := settings.Load()
 	if err != nil {
-		log.Printf("lintel: %v", err)
+		logx.Warnf("lintel: %v", err)
 	}
 	a := &App{
 		cfg:            cfg,
@@ -693,7 +706,7 @@ func (a *App) placeBar(bw *barWindow, bounds shell.Rect) {
 		if err := p.placeBar(win.NativeHandle(), mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, rect, side, layer, exclusive, bw.inset); err != nil {
-			log.Printf("lintel: 条栏层级: %v", err)
+			logx.Warnf("lintel: 条栏层级: %v", err)
 		}
 	})
 	a.blurBar(bw)
@@ -867,25 +880,27 @@ func (a *App) m3Theme() *m3.Theme {
 
 func (a *App) refreshTheme() {
 	a.mu.Lock()
-	seed := accentSeed(a.cfg.Accent)
-	if a.cfg.StaticColor != "" {
-		seed = ui.Hex(a.cfg.StaticColor)
+	cfg := a.cfg
+	seedHex := accentSeedHex(cfg.Accent)
+	if cfg.StaticColor != "" {
+		seedHex = cfg.StaticColor
 	}
-	if a.cfg.DynamicColor && a.cfg.Wallpaper.Seed != "" {
-		seed = ui.Hex(a.cfg.Wallpaper.Seed)
+	if cfg.DynamicColor && cfg.Wallpaper.Seed != "" {
+		seedHex = cfg.Wallpaper.Seed
 	}
-	scale := float64(a.cfg.Appearance.FontScale) / 100
+	seed := ui.Hex(seedHex)
+	scale := float64(cfg.Appearance.FontScale) / 100
 	if scale <= 0 {
 		scale = 1
 	}
-	variant, ok := m3.ParseVariant(string(a.cfg.Algorithm))
+	variant, ok := m3.ParseVariant(string(cfg.Algorithm))
 	if !ok {
 		variant = m3.VariantTonalSpot
 	}
 	a.theme = m3.New(m3.Config{
 		Seed:    seed,
 		Dark:    a.dark,
-		Font:    a.cfg.Appearance.FontFamilyOr(),
+		Font:    cfg.Appearance.FontFamilyOr(),
 		Scale:   scale,
 		Variant: variant,
 	})
@@ -894,7 +909,49 @@ func (a *App) refreshTheme() {
 		dots[choice] = m3.NewSchemeVariant(accentSeed(choice), a.dark, variant).Primary
 	}
 	a.accentDots = dots
+	// Run the user's matugen templates only when the source color, scheme or
+	// mode actually changes. Font scale and screen radius also rebuild the
+	// theme, but must not rewrite the user's templates.
+	key := fmt.Sprintf("%s|%s|%t", seedHex, cfg.Algorithm, a.dark)
+	runTemplates := cfg.Appearance.MatugenTemplates && key != a.matugenKey
+	dark := a.dark
+	var seq uint64
+	if runTemplates {
+		a.matugenKey = key
+		a.matugenSeq++
+		seq = a.matugenSeq
+	}
 	a.mu.Unlock()
+	if runTemplates {
+		go a.runMatugenTemplates(seedHex, string(cfg.Algorithm), dark, seq)
+	}
+}
+
+// runMatugenTemplates renders the user's templates in the background. A
+// missing matugen or a broken template never affects lintel's own palette.
+// Runs are serialised and stale requests are dropped before they start, so
+// the newest palette is the last one written.
+func (a *App) runMatugenTemplates(hex, scheme string, dark bool, seq uint64) {
+	a.matugenMu.Lock()
+	defer a.matugenMu.Unlock()
+	a.mu.RLock()
+	current := a.matugenSeq
+	enabled := a.cfg.Appearance.MatugenTemplates
+	a.mu.RUnlock()
+	if seq != current || !enabled {
+		return
+	}
+
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := matugen.ApplyColor(ctx, hex, scheme, dark); err != nil {
+		if errors.Is(err, matugen.ErrNotFound) {
+			return
+		}
+		logx.Warnf("lintel: matugen templates: %v", err)
+	}
 }
 
 // accentDot returns the primary role of a preset in the current mode. It is
@@ -971,7 +1028,7 @@ func (a *App) focusWorkspace(idx int) {
 	if client != nil {
 		go func() {
 			if err := client.FocusWorkspace(idx); err != nil {
-				log.Printf("lintel: focus workspace: %v", err)
+				logx.Warnf("lintel: focus workspace: %v", err)
 			}
 		}()
 	}
@@ -1010,7 +1067,7 @@ func (a *App) niriAction(what string, fn func(*niri.Client) error) {
 	}
 	go func() {
 		if err := fn(client); err != nil {
-			log.Printf("lintel: %s: %v", what, err)
+			logx.Warnf("lintel: %s: %v", what, err)
 		}
 	}()
 }
@@ -1020,7 +1077,7 @@ func (a *App) lockSession() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		if err := exec.CommandContext(ctx, "loginctl", "lock-session").Run(); err != nil {
-			log.Printf("lintel: lock session: %v", err)
+			logx.Warnf("lintel: lock session: %v", err)
 		}
 	}()
 }
@@ -1083,7 +1140,7 @@ func (a *App) power() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			if err := exec.CommandContext(ctx, "systemctl", "poweroff").Run(); err != nil {
-				log.Printf("lintel: power off: %v", err)
+				logx.Warnf("lintel: power off: %v", err)
 			}
 		}()
 		return

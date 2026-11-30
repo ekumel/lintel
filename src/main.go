@@ -3,18 +3,24 @@
 package main
 
 import (
-	"log"
 	"os"
 
 	"github.com/egoist/mygo"
 
 	"github.com/ekumel/lintel/src/app"
+	"github.com/ekumel/lintel/src/logx"
 )
 
 // appVersion is stamped by the flake release build.
-var appVersion = "0.4.5-wallpaper-playback"
+var appVersion = "0.4.6-polish"
 
 func main() {
+	logx.Init()
+	defer logx.Close()
+	// RecoverPanic also runs during a panic on the main goroutine; the fatal
+	// signal handler covers the C boundary.
+	defer logx.RecoverPanic()
+	logx.InstallCrashHandler()
 	mygo.App.SetName("lintel")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
@@ -26,6 +32,6 @@ func main() {
 	})
 	mygo.App.WhenReady(a.Start)
 	if err := mygo.App.Run(); err != nil {
-		log.Fatalf("lintel %s: %v", appVersion, err)
+		logx.Fatalf("lintel %s: %v", appVersion, err)
 	}
 }

@@ -325,23 +325,23 @@ func TestNormalizeLauncher(t *testing.T) {
 			Launcher{},
 			Launcher{Position: LauncherCenter, Mode: LauncherGrid, Search: LauncherTop,
 				Width: DefaultLauncherWidth, Height: DefaultLauncherHeight, Columns: DefaultLauncherColumns,
-				Opacity: DefaultLauncherOpacity},
+				Opacity: DefaultLauncherOpacity, SearchOpacity: DefaultLauncherSearchOpacity},
 		},
 		{
 			"known values survive",
 			Launcher{Position: LauncherTopRight, Mode: LauncherList, Search: LauncherBottom,
 				Width: 900, Height: 400, Columns: 4, BorderWidth: 2,
-				BorderColor: ColorPrimary, ShadowSize: 40, Opacity: 0.5},
+				BorderColor: ColorPrimary, ShadowSize: 40, Opacity: 0.5, SearchOpacity: 0.4},
 			Launcher{Position: LauncherTopRight, Mode: LauncherList, Search: LauncherBottom,
 				Width: 900, Height: 400, Columns: 4, BorderWidth: 2,
-				BorderColor: ColorPrimary, ShadowSize: 40, Opacity: 0.5},
+				BorderColor: ColorPrimary, ShadowSize: 40, Opacity: 0.5, SearchOpacity: 0.4},
 		},
 		{
 			"legacy positions move to an edge",
 			Launcher{Position: LauncherBottom},
 			Launcher{Position: LauncherBottomCenter, Mode: LauncherGrid, Search: LauncherTop,
 				Width: DefaultLauncherWidth, Height: DefaultLauncherHeight, Columns: DefaultLauncherColumns,
-				Opacity: DefaultLauncherOpacity},
+				Opacity: DefaultLauncherOpacity, SearchOpacity: DefaultLauncherSearchOpacity},
 		},
 		{
 			"unknown values fall back",
@@ -351,20 +351,35 @@ func TestNormalizeLauncher(t *testing.T) {
 			Launcher{Position: LauncherCenter, Mode: LauncherGrid, Search: LauncherTop,
 				Width: MinLauncherWidth, Height: MaxLauncherHeight, Columns: MaxLauncherColumns,
 				BorderWidth: MaxLauncherBorderWidth, ShadowSize: MaxLauncherShadowSize,
-				Opacity: MaxLauncherOpacity},
+				Opacity: MaxLauncherOpacity, SearchOpacity: MaxLauncherSearchOpacity},
 		},
 		{
 			"size snaps to the step",
 			Launcher{Width: 763, Height: 337, Columns: 2, ShadowSize: 39},
 			Launcher{Position: LauncherCenter, Mode: LauncherGrid, Search: LauncherTop,
 				Width: 760, Height: 340, Columns: MinLauncherColumns, ShadowSize: 39,
-				Opacity: DefaultLauncherOpacity},
+				Opacity: DefaultLauncherOpacity, SearchOpacity: DefaultLauncherSearchOpacity},
 		},
 	}
 	for _, c := range cases {
 		if got := normalizeLauncher(c.in); got != c.want {
 			t.Errorf("%s: normalizeLauncher(%+v) = %+v, want %+v", c.name, c.in, got, c.want)
 		}
+	}
+}
+
+func TestNormalizeDashboardForeground(t *testing.T) {
+	got := normalizeDashboard(Dashboard{})
+	if got.ForegroundOpacity != DefaultDashboardForegroundOpacity {
+		t.Errorf("zero = %v, want default", got.ForegroundOpacity)
+	}
+	got = normalizeDashboard(Dashboard{ForegroundOpacity: 0.4})
+	if got.ForegroundOpacity != 0.4 {
+		t.Errorf("0.4 = %v", got.ForegroundOpacity)
+	}
+	got = normalizeDashboard(Dashboard{ForegroundOpacity: 9})
+	if got.ForegroundOpacity != MaxDashboardForegroundOpacity {
+		t.Errorf("9 = %v, want max", got.ForegroundOpacity)
 	}
 }
 

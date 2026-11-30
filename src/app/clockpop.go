@@ -1,11 +1,11 @@
 package app
 
 import (
-	"log"
-
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/shell"
@@ -21,6 +21,10 @@ type clockPopState struct {
 	// bar and widget name the clock widget the popup shows.
 	bar    string
 	widget string
+	// anchor is the widget's screen rectangle when the popup opened. When
+	// anchorSet is false the card falls back to the widget's bar section.
+	anchor    shell.Rect
+	anchorSet bool
 	// anim is the spring of the card.
 	anim *popAnim
 	// blur is the region currently set on the card surface.
@@ -66,16 +70,19 @@ func (a *App) clockPopWindow() *mygo.Window {
 
 // showClockPop opens the popup of one clock widget. The clock in the popup
 // follows the preferences of that widget.
-func (a *App) showClockPop(barID, widgetID string) {
+func (a *App) showClockPop(c *ui.Context, barID, widgetID string) {
 	w := a.clockPopWindow()
 	if w == nil {
 		return
 	}
+	anchor, anchorSet := a.widgetAnchor(c, barID, widgetID)
 	a.hideControlPop()
 	a.mu.Lock()
 	a.clockPop.open = true
 	a.clockPop.bar = barID
 	a.clockPop.widget = widgetID
+	a.clockPop.anchor = anchor
+	a.clockPop.anchorSet = anchorSet
 	a.mu.Unlock()
 	a.clockAnim().open()
 
@@ -138,7 +145,7 @@ func (a *App) placeClockPop() {
 		if err := p.placePopup(w.NativeHandle(), "lintel-clock", mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, bounds); err != nil {
-			log.Printf("lintel: 时钟浮窗层级: %v", err)
+			logx.Warnf("lintel: 时钟浮窗层级: %v", err)
 		}
 	})
 }
@@ -151,6 +158,7 @@ func (a *App) clockPopView(c *ui.Context) ui.Element {
 
 	a.mu.RLock()
 	barID, widgetID := a.clockPop.bar, a.clockPop.widget
+	anchor, anchorSet := a.clockPop.anchor, a.clockPop.anchorSet
 	a.mu.RUnlock()
 
 	cfg := settings.WidgetConfig{}
@@ -162,7 +170,7 @@ func (a *App) clockPopView(c *ui.Context) ui.Element {
 	clock := shell.FormatClockWith(a.clockNow(), clockOptionsFor(cfg.Clock))
 
 	bounds := a.displayBounds()
-	r := a.popupRect(barID, section, clockPopWidth, clockPopHeight)
+	r := a.popupRectAt(barID, section, anchor, anchorSet, clockPopWidth, clockPopHeight)
 	root := ui.Box(c).Fill()
 	root.Children(func() {
 		backdrop := ui.Box(c).Fill().Background(ui.Transparent)
@@ -176,18 +184,17 @@ func (a *App) clockPopView(c *ui.Context) ui.Element {
 	})
 
 	root.Children(func() {
-		card := ui.Box(c).
-			Width(float32(clockPopWidth)).
-			Height(float32(clockPopHeight)).
-			Absolute().
-			Left(float32(r.X - bounds.X)).
-			Top(float32(r.Y - bounds.Y)).
-			Radius(m3.ShapeXXL).
-			Background(m3.WithAlpha(th.Scheme.SurfaceContainerHigh, a.blurAlpha(255))).
-			Padding(24).
-			AlignItems(ui.Center).
-			Justify(ui.Center).
-			Transition(m3.ColorTransition())
+		card := components.PopupCard(c, th, components.PopupSpec{
+			Width:    float32(clockPopWidth),
+			Height:   float32(clockPopHeight),
+			Absolute: true,
+			X:        float32(r.X - bounds.X),
+			Y:        float32(r.Y - bounds.Y),
+			Radius:   m3.ShapeXXL,
+			Padding:  24,
+			Alpha:    a.blurAlpha(255),
+			Center:   true,
+		})
 		card.HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
 				a.hideClockPop()

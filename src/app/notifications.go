@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ekumel/lintel/src/icons"
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/notify"
 	"github.com/ekumel/lintel/src/settings"
@@ -327,7 +327,7 @@ func (a *App) placeToast(w *mygo.Window, rect shell.Rect) {
 		if err := p.placeZone(w.NativeHandle(), "lintel-toast", mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, rect); err != nil {
-			log.Printf("lintel: 通知卡片层级: %v", err)
+			logx.Warnf("lintel: 通知卡片层级: %v", err)
 		}
 	})
 }
@@ -594,7 +594,7 @@ func (a *App) placeNotificationCenter(keyboard bool) {
 		if err := p.placeOverlay(w.NativeHandle(), "lintel-notifications", mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, shell.Rect{X: bounds.X, Y: bounds.Y, W: bounds.W, H: bounds.H}, mode); err != nil {
-			log.Printf("lintel: 通知中心层级: %v", err)
+			logx.Warnf("lintel: 通知中心层级: %v", err)
 		}
 	})
 }

@@ -118,3 +118,40 @@ func TestAvailable(t *testing.T) {
 	// Available only reads PATH; it must not panic either way.
 	_ = Available()
 }
+
+func TestApplyColorWithRunsTemplates(t *testing.T) {
+	bin := script(t, `case "$*" in
+	*"--dry-run"*) echo "must not be a dry run" >&2; exit 8;;
+	*"color hex #aabbcc"*"--type scheme-expressive"*"--mode dark"*) exit 0;;
+	*) echo "bad args: $*" >&2; exit 9;;
+	esac`)
+	if err := ApplyColorWith(context.Background(), bin, "#aabbcc", "expressive", true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestApplyColorWithReportsExit(t *testing.T) {
+	bin := script(t, "echo 'boom' >&2; exit 3")
+	if err := ApplyColorWith(context.Background(), bin, "#aabbcc", "", false); err == nil {
+		t.Fatal("error = nil")
+	}
+}
+
+func TestApplyColorMissingBinary(t *testing.T) {
+	if err := ApplyColorWith(context.Background(), "/nonexistent/matugen", "#aabbcc", "", false); err != ErrNotFound {
+		t.Fatalf("got %v, want ErrNotFound", err)
+	}
+}
+
+func TestApplyColorWithHonoursContext(t *testing.T) {
+	bin := script(t, "sleep 5")
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if err := ApplyColorWith(ctx, bin, "#aabbcc", "", false); err == nil {
+		t.Fatal("error = nil")
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("timeout took %v", elapsed)
+	}
+}

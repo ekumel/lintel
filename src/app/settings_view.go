@@ -6,11 +6,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/media"
 	"github.com/ekumel/lintel/src/settings"
-	"github.com/ekumel/lintel/src/widgets"
 )
 
 var themeChoices = []settings.Theme{settings.ThemeDark, settings.ThemeLight}
@@ -117,9 +117,11 @@ func (a *App) settingsSidebar(c *ui.Context, th *m3.Theme, page settingsPage) {
 	}
 
 	m3.Rail(c, th, m3.RailSpec{
-		Items:    items,
-		Selected: navIDFor(page),
-		Expanded: a.railExpanded(),
+		Items:         items,
+		Selected:      navIDFor(page),
+		Expanded:      a.railExpanded(),
+		ExpandLabel:   "展开侧栏",
+		CollapseLabel: "收起侧栏",
 		OnSelect: func(id string) {
 			a.setSettingsPage(navPageFor(id))
 		},
@@ -252,7 +254,7 @@ func (a *App) appearancePage(c *ui.Context, th *m3.Theme) {
 func (a *App) fontSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	options := a.fontFamilyOptions()
 	m3.Card(c, th, func() {
-		settingSection(c, th, "edit", "字体")
+		components.SettingSection(c, th, "edit", "字体")
 		ui.Box(c).Height(12)
 		a.settingSelect(c, th, "appearance-font", "字体家族", options,
 			cfg.Appearance.FontFamilyOr(), a.setFontFamily)
@@ -276,7 +278,7 @@ func (a *App) iconSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 		}
 	}
 	m3.Card(c, th, func() {
-		settingSection(c, th, "image", "图标")
+		components.SettingSection(c, th, "image", "图标")
 		ui.Box(c).Height(12)
 		a.settingSelect(c, th, "appearance-icons", "图标主题", options, current, func(label string) {
 			dir := ""
@@ -295,7 +297,7 @@ func (a *App) iconSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 // by an overlay surface, so it works over any wallpaper or window.
 func (a *App) screenSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "desktop", "屏幕")
+		components.SettingSection(c, th, "desktop", "屏幕")
 		ui.Box(c).Height(12)
 		a.settingSlider(c, th, "appearance-screen-radius", "屏幕圆角",
 			float64(cfg.Appearance.ScreenRadius),
@@ -319,9 +321,9 @@ func (a *App) blurSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 		return
 	}
 	m3.Card(c, th, func() {
-		settingSection(c, th, "blur", "界面模糊")
+		components.SettingSection(c, th, "blur", "界面模糊")
 		ui.Box(c).Height(12)
-		settingSwitch(c, th, "启用模糊", cfg.Blur, a.setBlur)
+		components.SettingSwitch(c, th, "启用模糊", cfg.Blur, a.setBlur)
 	})
 }
 
@@ -330,10 +332,10 @@ func (a *App) blurSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 // rotation is on.
 func (a *App) rotationSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "activity", "壁纸轮换")
+		components.SettingSection(c, th, "activity", "壁纸轮换")
 		ui.Box(c).Height(12)
 
-		settingSwitch(c, th, "定时轮换", cfg.Wallpaper.Rotate, a.setWallpaperRotation)
+		components.SettingSwitch(c, th, "定时轮换", cfg.Wallpaper.Rotate, a.setWallpaperRotation)
 		if !cfg.Wallpaper.Rotate {
 			return
 		}
@@ -352,7 +354,7 @@ func (a *App) rotationSection(c *ui.Context, th *m3.Theme, cfg settings.Settings
 		if cfg.Wallpaper.RotationMode() == settings.RotateRandom {
 			mode = 1
 		}
-		if next := settingSegment(c, th, "轮换方式", []string{"顺序", "随机"}, mode, rowWideWidth); next != mode {
+		if next := components.SettingSegment(c, th, "轮换方式", []string{"顺序", "随机"}, mode, components.RowWideWidth); next != mode {
 			a.setWallpaperRotationMode([]string{settings.RotateSequential, settings.RotateRandom}[next])
 		}
 	})
@@ -362,7 +364,7 @@ func (a *App) rotationSection(c *ui.Context, th *m3.Theme, cfg settings.Settings
 // a video wallpaper plays.
 func (a *App) wallpaperSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "display", "壁纸画面")
+		components.SettingSection(c, th, "display", "壁纸画面")
 		ui.Box(c).Height(12)
 
 		fillLabels := make([]string, 0, len(settings.FillModes()))
@@ -412,15 +414,15 @@ func (a *App) heroSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 				mode := ui.Column(c).FillWidth().Gap(2)
 				mode.Children(func() {
 					selected := themeModeIndex(cfg.ThemeMode)
-					settingRow(c, th, "切换方式", func() {
-						_, next := m3.Segmented(c, th, selected, themeModeLabels, "切换方式", rowWideWidth)
+					components.SettingRow(c, th, "切换方式", func() {
+						_, next := m3.Segmented(c, th, selected, themeModeLabels, "切换方式", components.RowWideWidth)
 						if next != selected {
 							a.setThemeMode(settings.ThemeMode(themeModeValues[next]))
 						}
 					})
 				})
 
-				settingRow(c, th, "颜色方案", func() {
+				components.SettingRow(c, th, "颜色方案", func() {
 					a.schemeChoices(c, th, cfg)
 				})
 			})
@@ -645,7 +647,7 @@ func (a *App) themeCard(c *ui.Context, th *m3.Theme, label string, dark, selecte
 // choice, so they share one card.
 func (a *App) gallerySection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "files", "壁纸")
+		components.SettingSection(c, th, "files", "壁纸")
 		ui.Box(c).Height(12)
 
 		paths := a.gallery()
@@ -693,13 +695,13 @@ func (a *App) gallerySection(c *ui.Context, th *m3.Theme, cfg settings.Settings)
 			if cfg.Wallpaper.SortMode() == settings.SortNameDesc {
 				sortIndex = 1
 			}
-			if next := settingSegment(c, th, "排序", []string{"名称升序", "名称降序"}, sortIndex, rowWideWidth); next != sortIndex {
+			if next := components.SettingSegment(c, th, "排序", []string{"名称升序", "名称降序"}, sortIndex, components.RowWideWidth); next != sortIndex {
 				a.setWallpaperSort([]string{settings.SortNameAsc, settings.SortNameDesc}[next])
 			}
 		}
 
 		ui.Box(c).Height(12)
-		settingRowBlock(c, th, "切换动效", func() {
+		components.SettingRowBlock(c, th, "切换动效", func() {
 			a.motionChipRow(c, th, cfg)
 		})
 		ui.Box(c).Height(8)
@@ -797,18 +799,17 @@ func galleryCardLabel(path string) string {
 	return "壁纸 " + filepath.Base(path) + "，" + kind
 }
 
-// colorSection shows the seed colour, the matugen algorithm and the
-// containers it produces.
+// colorSection shows the matugen algorithm and the template switch.
 func (a *App) colorSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "palette", "颜色")
+		components.SettingSection(c, th, "palette", "颜色")
 		if status := a.wallpaperStatus(); status != "" {
 			ui.Box(c).Height(6)
 			th.TextColor(c, status, m3.BodySmall, th.Scheme.Primary)
 		}
 		ui.Box(c).Height(12)
 
-		settingRowBlock(c, th, "生成算法", func() {
+		components.SettingRowBlock(c, th, "生成算法", func() {
 			algoRow := ui.Row(c).Grow(1).Gap(8).Wrap()
 			algoRow.Children(func() {
 				for i, algo := range settings.Algorithms() {
@@ -820,50 +821,7 @@ func (a *App) colorSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 			})
 		})
 		ui.Box(c).Height(8)
-
-		seed := a.currentSeed()
-		settingRow(c, th, "种子", func() {
-			row := ui.Row(c).Gap(10).AlignItems(ui.Center)
-			row.Children(func() {
-				ui.Box(c).Width(20).Height(20).Radius(10).Background(seed)
-				hex := cfg.StaticColor
-				source := "静态"
-				if cfg.DynamicColor {
-					hex = cfg.Wallpaper.Seed
-					source = "动态"
-				}
-				th.TextColor(c, hex, m3.BodyLarge, th.Scheme.OnSurfaceVariant)
-				th.TextColor(c, source, m3.LabelSmall, th.Scheme.Primary)
-			})
-		})
-		ui.Box(c).Height(12)
-		swatches := ui.Row(c).FillWidth().Gap(8)
-		swatches.Children(func() {
-			palette := []struct {
-				label string
-				bg    ui.Color
-				fg    ui.Color
-			}{
-				{"主色", th.Scheme.PrimaryContainer, th.Scheme.OnPrimaryContainer},
-				{"次色", th.Scheme.SecondaryContainer, th.Scheme.OnSecondaryContainer},
-				{"第三色", th.Scheme.TertiaryContainer, th.Scheme.OnTertiaryContainer},
-			}
-			for _, sw := range palette {
-				sw := sw
-				box := ui.Box(c).
-					Grow(1).
-					Height(56).
-					Radius(m3.ShapeL).
-					Background(sw.bg).
-					Padding(10).
-					AlignItems(ui.Center).
-					Justify(ui.Center).
-					Transition(m3.ColorTransition())
-				box.Children(func() {
-					th.TextColor(c, sw.label, m3.LabelMedium, sw.fg).SingleLine()
-				})
-			}
-		})
+		components.SettingSwitch(c, th, "matugen 模板", cfg.Appearance.MatugenTemplates, a.setMatugenTemplates)
 	})
 }
 
@@ -897,17 +855,17 @@ func motionSpeedIndex(value string) int {
 // transition chips above it, which pick visual effects rather than springs.
 func (a *App) uiMotionSection(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "spring", "界面动效")
+		components.SettingSection(c, th, "spring", "界面动效")
 		ui.Box(c).Height(12)
-		settingSwitch(c, th, "动效", !cfg.MotionUI.Off, func(on bool) {
+		components.SettingSwitch(c, th, "动效", !cfg.MotionUI.Off, func(on bool) {
 			a.setMotionOff(!on)
 		})
 		selectedScheme := motionSchemeIndex(cfg.MotionUI.Scheme)
-		if next := settingSegment(c, th, "风格", motionSchemeLabels, selectedScheme, rowWideWidth); next != selectedScheme {
+		if next := components.SettingSegment(c, th, "风格", motionSchemeLabels, selectedScheme, components.RowWideWidth); next != selectedScheme {
 			a.setMotionScheme(motionSchemeValues[next])
 		}
 		selectedSpeed := motionSpeedIndex(cfg.MotionUI.Speed)
-		if next := settingSegment(c, th, "速度", motionSpeedLabels, selectedSpeed, rowWideWidth); next != selectedSpeed {
+		if next := components.SettingSegment(c, th, "速度", motionSpeedLabels, selectedSpeed, components.RowWideWidth); next != selectedSpeed {
 			a.setMotionSpeed(motionSpeedValues[next])
 		}
 	})
@@ -991,7 +949,7 @@ func (a *App) aboutPage(c *ui.Context, th *m3.Theme) {
 	m3.Card(c, th, func() {
 		row := ui.Row(c).FillWidth().Gap(16).AlignItems(ui.Center)
 		row.Children(func() {
-			widgets.BrandMark(c, th, 64)
+			components.BrandMark(c, th, 64)
 			col := ui.Column(c).Grow(1).Gap(2)
 			col.Children(func() {
 				th.Emphasized(c, "lintel", m3.TitleLarge, th.Scheme.OnSurface)
@@ -1002,7 +960,7 @@ func (a *App) aboutPage(c *ui.Context, th *m3.Theme) {
 	})
 
 	m3.Card(c, th, func() {
-		settingSection(c, th, "info", "运行环境")
+		components.SettingSection(c, th, "info", "运行环境")
 		ui.Box(c).Height(8)
 		state := "未连接"
 		if snap.Connected {

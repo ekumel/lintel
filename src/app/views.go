@@ -6,13 +6,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/niri"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/shell"
 	"github.com/ekumel/lintel/src/system"
-	"github.com/ekumel/lintel/src/widgets"
 )
 
 // widgetEnv is the per-instance context a widget receives. It replaces the
@@ -123,7 +123,7 @@ func (a *App) barView(c *ui.Context, bw *barWindow) ui.Element {
 			a.barHandle(c, th, bar, vertical)
 			return
 		}
-		surface := a.barSurface(c, th, bar, vertical, snap, sys, armed)
+		surface := a.barSurface(c, th, bw, bar, vertical, snap, sys, armed)
 		surface = surface.Bind(&bw.surface)
 		a.measureBarBlur(bw, c)
 	})
@@ -132,7 +132,7 @@ func (a *App) barView(c *ui.Context, bw *barWindow) ui.Element {
 
 // barSurface draws the bar itself: its background, its shape and the
 // widgets it holds.
-func (a *App) barSurface(c *ui.Context, th *m3.Theme, bar settings.Bar, vertical bool, snap niri.Snapshot, sys system.Snapshot, armed bool) ui.Element {
+func (a *App) barSurface(c *ui.Context, th *m3.Theme, bw *barWindow, bar settings.Bar, vertical bool, snap niri.Snapshot, sys system.Snapshot, armed bool) ui.Element {
 	side := barSide(bar.Position)
 	// Center the widget across the bar: a 64 DIP bar with a 48 DIP widget
 	// keeps 8 DIP on each side, and a widget as wide as the bar touches the
@@ -204,7 +204,7 @@ func (a *App) barSurface(c *ui.Context, th *m3.Theme, bar settings.Bar, vertical
 					col = col.Fill()
 				}
 				col.Children(func() {
-					a.barSections(c, th, bar, vertical, snap, sys, armed)
+					a.barSections(c, th, bw, bar, vertical, snap, sys, armed)
 				})
 				return
 			}
@@ -213,7 +213,7 @@ func (a *App) barSurface(c *ui.Context, th *m3.Theme, bar settings.Bar, vertical
 				row = row.Fill()
 			}
 			row.Children(func() {
-				a.barSections(c, th, bar, vertical, snap, sys, armed)
+				a.barSections(c, th, bw, bar, vertical, snap, sys, armed)
 			})
 		})
 	})
@@ -233,9 +233,9 @@ const barSectionGap = 8
 // them together in the middle, and adjust packs them together and leaves the
 // distance between them to the user. The packed layouts leave no room at the
 // ends, so the surface's edges follow the first and the last widget.
-func (a *App) barSections(c *ui.Context, th *m3.Theme, bar settings.Bar, vertical bool, snap niri.Snapshot, sys system.Snapshot, armed bool) {
+func (a *App) barSections(c *ui.Context, th *m3.Theme, bw *barWindow, bar settings.Bar, vertical bool, snap niri.Snapshot, sys system.Snapshot, armed bool) {
 	section := func(s settings.BarSection) {
-		a.barSection(c, th, bar, s, vertical, snap, sys, armed)
+		a.barSection(c, th, bw, bar, s, vertical, snap, sys, armed)
 	}
 	switch bar.LayoutMode() {
 	case settings.LayoutCompact:
@@ -332,7 +332,7 @@ func shadowOffset(side shell.BarSide, along float32) float32 {
 	}
 }
 
-func (a *App) barSection(c *ui.Context, th *m3.Theme, bar settings.Bar, section settings.BarSection, vertical bool, snap niri.Snapshot, sys system.Snapshot, armed bool) {
+func (a *App) barSection(c *ui.Context, th *m3.Theme, bw *barWindow, bar settings.Bar, section settings.BarSection, vertical bool, snap niri.Snapshot, sys system.Snapshot, armed bool) {
 	var box ui.Element
 	if vertical {
 		box = ui.Column(c).Gap(6).AlignItems(ui.Center).Shrink(0)
@@ -358,7 +358,7 @@ func (a *App) barSection(c *ui.Context, th *m3.Theme, bar settings.Bar, section 
 				Popout:     w.Popout,
 				Config:     w.Config,
 			}
-			a.widgetShell(c, th, bar, env, def, snap, sys, armed)
+			a.widgetShell(c, th, bw, bar, env, def, snap, sys, armed)
 		}
 	})
 }
@@ -366,29 +366,48 @@ func (a *App) barSection(c *ui.Context, th *m3.Theme, bar settings.Bar, section 
 // widgetShell optionally wraps a widget in the configured capsule and
 // hairline border. Padding stays at zero so a 48 DIP widget still fits the
 // 48 DIP content height of a 64 DIP bar.
-func (a *App) widgetShell(c *ui.Context, th *m3.Theme, bar settings.Bar, env widgetEnv, def widgetDef, snap niri.Snapshot, sys system.Snapshot, armed bool) {
-	if !bar.WidgetCapsule && bar.WidgetBorderWidth <= 0 {
-		def.Build(a, c, env, th, snap, sys, armed)
+func (a *App) widgetShell(c *ui.Context, th *m3.Theme, bw *barWindow, bar settings.Bar, env widgetEnv, def widgetDef, snap niri.Snapshot, sys system.Snapshot, armed bool) {
+	build := func() {
+		if !bar.WidgetCapsule && bar.WidgetBorderWidth <= 0 {
+			def.Build(a, c, env, th, snap, sys, armed)
+			return
+		}
+		shell := ui.Box(c).Radius(m3.ShapeXL).AlignItems(ui.Center).Justify(ui.Center)
+		if bar.WidgetCapsule {
+			opacity := bar.WidgetCapsuleOpacity
+			if opacity < settings.MinWidgetCapsuleOpacity {
+				opacity = settings.MinWidgetCapsuleOpacity
+			}
+			if opacity > 1 {
+				opacity = 1
+			}
+			alpha := uint8(math.Round(opacity * 255))
+			shell = shell.Background(m3.WithAlpha(th.Scheme.SurfaceContainerHigh, alpha))
+		}
+		if bar.WidgetBorderWidth > 0 {
+			shell = shell.Border(bar.WidgetBorderWidth, colorRoleColor(th, bar.WidgetBorderColor))
+		}
+		shell.Children(func() {
+			def.Build(a, c, env, th, snap, sys, armed)
+		})
+	}
+
+	// Widgets that own a popup carry a handle on a hugging wrapper. The
+	// wrapper sits outside the capsule so the anchor covers the whole
+	// widget, border included.
+	if def.Kind == settings.WidgetControl || def.Kind == settings.WidgetClock {
+		var wrap ui.Element
+		if env.Vertical {
+			wrap = ui.Column(c)
+		} else {
+			wrap = ui.Row(c)
+		}
+		wrap = wrap.AlignItems(ui.Center).Justify(ui.Center).Shrink(0).
+			Bind(a.widgetHandle(bw, env.InstanceID))
+		wrap.Children(build)
 		return
 	}
-	shell := ui.Box(c).Radius(m3.ShapeXL).AlignItems(ui.Center).Justify(ui.Center)
-	if bar.WidgetCapsule {
-		opacity := bar.WidgetCapsuleOpacity
-		if opacity < settings.MinWidgetCapsuleOpacity {
-			opacity = settings.MinWidgetCapsuleOpacity
-		}
-		if opacity > 1 {
-			opacity = 1
-		}
-		alpha := uint8(math.Round(opacity * 255))
-		shell = shell.Background(m3.WithAlpha(th.Scheme.SurfaceContainerHigh, alpha))
-	}
-	if bar.WidgetBorderWidth > 0 {
-		shell = shell.Border(bar.WidgetBorderWidth, colorRoleColor(th, bar.WidgetBorderColor))
-	}
-	shell.Children(func() {
-		def.Build(a, c, env, th, snap, sys, armed)
-	})
+	build()
 }
 
 // barCornerRadii turns the saved corners into MyGo's clockwise order. A
@@ -449,7 +468,7 @@ func (a *App) workspacesWidget(c *ui.Context, env widgetEnv, th *m3.Theme, snap 
 	box.Children(func() {
 		for _, ws := range visible {
 			w := ws
-			widgets.WorkspaceItem(
+			components.WorkspaceItem(
 				c, th, size, w.Idx, snap.WindowCount(w.ID), w.IsFocused, w.IsUrgent, env.Vertical,
 				func() { a.focusWorkspace(w.Idx) },
 			)
@@ -489,7 +508,7 @@ func (a *App) clockWidget(c *ui.Context, env widgetEnv, th *m3.Theme, _ niri.Sna
 		}
 		return box.HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
-				a.showClockPop(env.BarID, env.InstanceID)
+				a.showClockPop(c, env.BarID, env.InstanceID)
 				return true
 			}
 			return false
@@ -631,7 +650,7 @@ func (a *App) controlWidget(c *ui.Context, env widgetEnv, th *m3.Theme, _ niri.S
 		switch ev.Kind {
 		case ui.InputPointerDown:
 			if ev.Button == 0 {
-				a.toggleControlPop(env.BarID, env.InstanceID)
+				a.toggleControlPop(c, env.BarID, env.InstanceID)
 				return true
 			}
 		case ui.InputScroll:

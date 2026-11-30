@@ -3,10 +3,10 @@ package notify
 import (
 	"context"
 	"fmt"
-	"log"
 	"sync"
 	"time"
 
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/mpris"
 )
 
@@ -304,7 +304,7 @@ func (s *Server) finish(id, reason uint32) {
 	s.mu.Unlock()
 	if bus != nil {
 		if err := bus.Emit(Path, Interface, "NotificationClosed", "uu", id, reason); err != nil {
-			log.Printf("lintel: 通知关闭信号: %v", err)
+			logx.Warnf("lintel: 通知关闭信号: %v", err)
 		}
 	}
 	if s.cb.Removed != nil {
@@ -324,7 +324,7 @@ func (s *Server) Close(id, reason uint32) {
 	s.mu.Unlock()
 	if bus != nil {
 		if err := bus.Emit(Path, Interface, "NotificationClosed", "uu", id, reason); err != nil {
-			log.Printf("lintel: 通知关闭信号: %v", err)
+			logx.Warnf("lintel: 通知关闭信号: %v", err)
 		}
 	}
 }
@@ -336,7 +336,7 @@ func (s *Server) Action(id uint32, action string) {
 	s.mu.Unlock()
 	if bus != nil {
 		if err := bus.Emit(Path, Interface, "ActionInvoked", "us", id, action); err != nil {
-			log.Printf("lintel: 通知动作信号: %v", err)
+			logx.Warnf("lintel: 通知动作信号: %v", err)
 		}
 	}
 }

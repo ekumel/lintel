@@ -1,5 +1,6 @@
-// Package matugen runs the optional matugen tool and reads a seed color from
-// its JSON output. It never writes matugen configuration files.
+// Package matugen runs the optional matugen tool: it reads a seed color from
+// its JSON output and can render the user's own matugen templates. It never
+// reads or writes matugen configuration files.
 package matugen
 
 import (
@@ -18,6 +19,10 @@ const Command = "matugen"
 
 // Timeout bounds one extraction; callers may pass a shorter context.
 const Timeout = 8 * time.Second
+
+// TemplateTimeout bounds one template run. Rendering several user templates
+// can take longer than reading JSON, so it gets its own, larger budget.
+const TemplateTimeout = 20 * time.Second
 
 // ErrNotFound reports that matugen is not installed.
 var ErrNotFound = errors.New("matugen: not found")
@@ -64,6 +69,48 @@ func SeedWith(ctx context.Context, binary, path, scheme string) (string, error) 
 		return "", fmt.Errorf("matugen: run: %w: %s", err, msg)
 	}
 	return Parse(stdout.Bytes())
+}
+
+// ApplyColor runs the user's matugen templates with hex as the source color.
+// Unlike Seed it does not pass --dry-run, so matugen renders every template
+// configured under ~/.config/matugen. lintel never writes that configuration.
+func ApplyColor(ctx context.Context, hex, scheme string, dark bool) error {
+	return ApplyColorWith(ctx, Command, hex, scheme, dark)
+}
+
+// ApplyColorWith is ApplyColor with an explicit executable, for tests.
+func ApplyColorWith(ctx context.Context, binary, hex, scheme string, dark bool) error {
+	if _, err := exec.LookPath(binary); err != nil {
+		return ErrNotFound
+	}
+	ctx, cancel := context.WithTimeout(ctx, TemplateTimeout)
+	defer cancel()
+
+	args := []string{"color", "hex", hex, "--prefer", "saturation", "--quiet"}
+	if scheme != "" {
+		args = append(args, "--type", "scheme-"+scheme)
+	}
+	mode := "dark"
+	if !dark {
+		mode = "light"
+	}
+	args = append(args, "--mode", mode)
+
+	cmd := exec.CommandContext(ctx, binary, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	cmd.WaitDelay = 500 * time.Millisecond
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("matugen: templates timed out: %w", ctx.Err())
+		}
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			return fmt.Errorf("matugen: templates: %w", err)
+		}
+		return fmt.Errorf("matugen: templates: %w: %s", err, msg)
+	}
+	return nil
 }
 
 type output struct {

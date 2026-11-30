@@ -2,14 +2,15 @@ package app
 
 import (
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
 	"github.com/ekumel/lintel/src/shell"
@@ -218,7 +219,7 @@ func (a *App) placeLauncherWindow() {
 		if err := p.placeLauncher(w.NativeHandle(), mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, win, keyboard); err != nil {
-			log.Printf("lintel: 启动器层级: %v", err)
+			logx.Warnf("lintel: 启动器层级: %v", err)
 		}
 	})
 }
@@ -429,8 +430,8 @@ func (a *App) launchChosen() {
 // keyboard back, then asks the desktop to start the application.
 func (a *App) launchLauncherApp(app mygo.InstalledApp) {
 	a.hideLauncher()
-	if err := mygo.Shell.LaunchApp(app); err != nil {
-		log.Printf("lintel: 启动 %s: %v", app.Name, err)
+	if err := launchApp(app); err != nil {
+		logx.Warnf("lintel: 启动 %s: %v", app.Name, err)
 	}
 }
 
@@ -461,7 +462,7 @@ func (a *App) loadLauncherApps() {
 	go func() {
 		apps, err := mygo.Shell.InstalledApps()
 		if err != nil {
-			log.Printf("lintel: 读取应用列表: %v", err)
+			logx.Warnf("lintel: 读取应用列表: %v", err)
 		}
 		mygo.RunOnMain(func() {
 			a.mu.Lock()
@@ -604,6 +605,10 @@ func (a *App) launcherView(c *ui.Context) ui.Element {
 	if opacity <= 0 {
 		opacity = settings.DefaultLauncherOpacity
 	}
+	searchOpacity := a.cfg.Launcher.SearchOpacity
+	if searchOpacity <= 0 {
+		searchOpacity = settings.DefaultLauncherSearchOpacity
+	}
 	a.mu.Unlock()
 
 	if cardW <= 0 {
@@ -630,26 +635,30 @@ func (a *App) launcherView(c *ui.Context) ui.Element {
 		return true
 	})
 	root.Children(func() {
-		card := ui.Box(c).
-			Absolute().
-			Left(cardX).
-			Top(cardY).
-			Width(cardW).
-			Height(cardH).
-			Radius(m3.ShapeXXXL).
-			Background(m3.WithAlpha(th.Scheme.SurfaceContainerHigh, a.blurAlpha(launcherAlpha(opacity)))).
-			Transition(m3.ColorTransition()).
-			Padding(16)
-		a.noteEdgeHover(card.Hovered())
+		spec := components.PopupSpec{
+			Width:    cardW,
+			Height:   cardH,
+			Absolute: true,
+			X:        cardX,
+			Y:        cardY,
+			Radius:   m3.ShapeXXXL,
+			Padding:  16,
+			Alpha:    a.blurAlpha(launcherAlpha(opacity)),
+		}
 		if borderWidth > 0 && borderColor != settings.ColorNone {
 			color := colorRoleColor(th, borderColor)
 			color.A = 255
-			card = card.Border(float32(borderWidth), color)
+			spec.BorderWidth = float32(borderWidth)
+			spec.BorderColor = color
 		}
 		if shadowSize > 0 {
 			// The shadow follows the colour role the user picked.
-			card = card.Shadow(0, 8, float32(shadowSize), 0, launcherShadowColor(th, shadowColor))
+			spec.ShadowY = 8
+			spec.ShadowBlur = float32(shadowSize)
+			spec.ShadowColor = launcherShadowColor(th, shadowColor)
 		}
+		card := components.PopupCard(c, th, spec)
+		a.noteEdgeHover(card.Hovered())
 		card.Children(func() {
 			col := ui.Column(c).FillWidth().FillHeight().Gap(12).Key(popAnimKey)
 			progress, gone := a.launcherAnim().progress(col)
@@ -663,12 +672,12 @@ func (a *App) launcherView(c *ui.Context) ui.Element {
 			}
 			col.Children(func() {
 				if searchTop {
-					a.launcherSearch(c, th, query)
+					a.launcherSearch(c, th, query, searchOpacity)
 				}
 				a.launcherHeader(c, th, len(results), query != "")
 				a.launcherResults(c, th, results, chosen, mode, columns, loading, failed, scrollTo)
 				if !searchTop {
-					a.launcherSearch(c, th, query)
+					a.launcherSearch(c, th, query, searchOpacity)
 				}
 				a.launcherFooter(c, th)
 			})
@@ -679,7 +688,7 @@ func (a *App) launcherView(c *ui.Context) ui.Element {
 
 // launcherSearch is the capsule search box. It sits at the top or the bottom
 // of the card, but binds to the same query either way.
-func (a *App) launcherSearch(c *ui.Context, th *m3.Theme, query string) {
+func (a *App) launcherSearch(c *ui.Context, th *m3.Theme, query string, opacity float64) {
 	focused := a.launcher.input.Focused(c)
 	border := th.Scheme.OutlineVariant
 	if focused {
@@ -689,7 +698,7 @@ func (a *App) launcherSearch(c *ui.Context, th *m3.Theme, query string) {
 		FillWidth().
 		Height(56).
 		Radius(m3.ShapeFull).
-		Background(th.Scheme.SurfaceContainerHighest).
+		Background(m3.WithAlpha(th.Scheme.SurfaceContainerHighest, launcherAlpha(opacity))).
 		Border(1, border).
 		PaddingX(16).
 		AlignItems(ui.Center).
@@ -955,7 +964,7 @@ func (a *App) launcherPage(c *ui.Context, th *m3.Theme) {
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "desktop", "位置与布局")
+			components.SettingSection(c, th, "desktop", "位置与布局")
 
 			a.settingSelect(c, th, "launcher/position", "出现位置",
 				launcherPositionLabels, launcherPositionLabel(l.PositionMode()),
@@ -972,7 +981,7 @@ func (a *App) launcherPage(c *ui.Context, th *m3.Theme) {
 			if l.LayoutMode() == settings.LauncherList {
 				modeIndex = 1
 			}
-			if next := settingSegment(c, th, "布局模式", modes, modeIndex, rowWideWidth); next != modeIndex {
+			if next := components.SettingSegment(c, th, "布局模式", modes, modeIndex, components.RowWideWidth); next != modeIndex {
 				mode := settings.LauncherGrid
 				if next == 1 {
 					mode = settings.LauncherList
@@ -1012,7 +1021,7 @@ func (a *App) launcherPage(c *ui.Context, th *m3.Theme) {
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "palette", "边框与阴影")
+			components.SettingSection(c, th, "palette", "边框与阴影")
 
 			a.settingSlider(c, th, "launcher/border", "边框粗细",
 				float64(l.BorderWidth), 0, float64(settings.MaxLauncherBorderWidth), 1,
@@ -1061,7 +1070,7 @@ func (a *App) launcherPage(c *ui.Context, th *m3.Theme) {
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "palette", "背景")
+			components.SettingSection(c, th, "palette", "背景")
 
 			a.settingSlider(c, th, "launcher/opacity", "背景不透明度",
 				l.Opacity, settings.MinLauncherOpacity, settings.MaxLauncherOpacity,
@@ -1075,14 +1084,14 @@ func (a *App) launcherPage(c *ui.Context, th *m3.Theme) {
 	m3.Card(c, th, func() {
 		col := ui.Column(c).FillWidth().Gap(12)
 		col.Children(func() {
-			settingSection(c, th, "search", "搜索框")
+			components.SettingSection(c, th, "search", "搜索框")
 
 			searches := []string{"上方", "下方"}
 			searchIndex := 0
 			if l.SearchMode() == settings.LauncherBottom {
 				searchIndex = 1
 			}
-			if next := settingSegment(c, th, "搜索框位置", searches, searchIndex, rowWideWidth); next != searchIndex {
+			if next := components.SettingSegment(c, th, "搜索框位置", searches, searchIndex, components.RowWideWidth); next != searchIndex {
 				search := settings.LauncherTop
 				if next == 1 {
 					search = settings.LauncherBottom
@@ -1091,6 +1100,13 @@ func (a *App) launcherPage(c *ui.Context, th *m3.Theme) {
 				a.layoutLauncher()
 				a.invalidate(a.settingsWindow())
 			}
+
+			a.settingSlider(c, th, "launcher/search-opacity", "搜索框不透明度",
+				l.SearchOpacity, settings.MinLauncherSearchOpacity, settings.MaxLauncherSearchOpacity,
+				0.01, func(value float64) {
+					a.updateSettings(func(s *settings.Settings) { s.Launcher.SearchOpacity = value })
+					a.invalidateLauncher()
+				}, func(value float64) string { return fmt.Sprintf("%.0f%%", value*100) })
 		})
 	})
 }

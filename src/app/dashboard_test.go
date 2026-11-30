@@ -73,6 +73,23 @@ func TestDashboardAlpha(t *testing.T) {
 	}
 }
 
+func TestDashboardForegroundAlpha(t *testing.T) {
+	cases := []struct {
+		in   float64
+		want uint8
+	}{
+		{0, 255},
+		{0.5, 128},
+		{1, 255},
+		{1.5, 255},
+	}
+	for _, tc := range cases {
+		if got := dashboardForegroundAlpha(tc.in); got != tc.want {
+			t.Errorf("dashboardForegroundAlpha(%v) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestDashboardInitial(t *testing.T) {
 	cases := map[string]string{
 		"xumel": "X",

@@ -19,6 +19,26 @@ func IconButton(c *ui.Context, t *Theme, name, tooltip string, iconSize float32,
 // uses it to stay compact inside a bar widget that can be smaller than 48
 // DIP.
 func IconButtonSized(c *ui.Context, t *Theme, name, tooltip string, target, iconSize float32, active bool, onClick func()) ui.Element {
+	return iconButton(c, t, name, tooltip, "", target, iconSize, active, false, onClick)
+}
+
+// IconButtonTone is IconButtonSized with an optional destructive tone and a
+// hover tooltip. The bar uses it for actions that arm a dangerous operation:
+// the error container makes the armed state obvious.
+func IconButtonTone(c *ui.Context, t *Theme, name, tooltip string, target, iconSize float32, active, danger bool, onClick func()) ui.Element {
+	return iconButton(c, t, name, tooltip, tooltip, target, iconSize, active, danger, onClick)
+}
+
+// IconButtonQuiet is IconButtonSized without a hover tooltip. The bar uses
+// it for rows whose buttons sit close together, where a tooltip would cover
+// the row while the pointer moves from one to the other.
+func IconButtonQuiet(c *ui.Context, t *Theme, name, label string, target, iconSize float32, onClick func()) ui.Element {
+	return iconButton(c, t, name, label, "", target, iconSize, false, false, onClick)
+}
+
+// iconButton is the shared body of the icon button variants. label is the
+// accessibility name; tooltip adds the hover tooltip when it is not empty.
+func iconButton(c *ui.Context, t *Theme, name, label, tooltip string, target, iconSize float32, active, danger bool, onClick func()) ui.Element {
 	if target <= 0 {
 		target = MinTarget
 	}
@@ -27,19 +47,26 @@ func IconButtonSized(c *ui.Context, t *Theme, name, tooltip string, target, icon
 		Height(target).
 		AlignItems(ui.Center).
 		Justify(ui.Center).
-		Label(tooltip)
+		Label(label)
+	if tooltip != "" {
+		b = b.Tooltip(tooltip)
+	}
 
 	bg := ui.Transparent
 	fg := t.Scheme.OnSurfaceVariant
 	targetRadius := ShapeFull
-	if active {
+	switch {
+	case danger:
+		bg = t.Scheme.ErrorContainer
+		fg = t.Scheme.OnErrorContainer
+	case active:
 		bg = t.Scheme.Primary
 		fg = t.Scheme.OnPrimary
 		targetRadius = ShapeM
-	} else if b.Hovered() {
+	case b.Hovered():
 		bg = StateLayer(ui.Transparent, t.Scheme.OnSurface, StateHover)
 	}
-	if b.Pressed() {
+	if b.Pressed() && !danger {
 		bg = StateLayer(ui.Transparent, t.Scheme.OnSurface, StatePress)
 	}
 
@@ -52,50 +79,6 @@ func IconButtonSized(c *ui.Context, t *Theme, name, tooltip string, target, icon
 	}
 	b.Children(func() {
 		icons.El(c, name, iconSize, fg)
-	})
-	return b
-}
-
-// ColorCard is one choice in a colour picker: a seed dot, a label and a
-// selected container with a check.
-func ColorCard(c *ui.Context, t *Theme, label string, dot ui.Color, selected bool, onClick func()) ui.Element {
-	bg := t.Scheme.SurfaceContainerHigh
-	fg := t.Scheme.OnSurface
-	if selected {
-		bg = t.Scheme.SecondaryContainer
-		fg = t.Scheme.OnSecondaryContainer
-	}
-	b := ui.ButtonBase(c).
-		FillWidth().
-		Height(92).
-		Radius(ShapeXL).
-		Padding(10).
-		Background(bg).
-		Label("强调色 " + label).
-		Tooltip(label).
-		Transition(ColorTransition())
-	if b.Hovered() && !selected {
-		b = b.Background(StateLayer(bg, t.Scheme.OnSurface, StateHover))
-	}
-	b.OnClick(onClick)
-	b.Children(func() {
-		col := ui.Column(c).FillWidth().Gap(8).AlignItems(ui.Center).Justify(ui.Center)
-		col.Children(func() {
-			swatch := ui.Box(c).
-				Width(36).
-				Height(36).
-				Radius(18).
-				Background(dot).
-				AlignItems(ui.Center).
-				Justify(ui.Center).
-				Transition(ColorTransition())
-			if selected {
-				swatch.Children(func() {
-					icons.El(c, "check", 18, t.Scheme.OnPrimary)
-				})
-			}
-			t.TextColor(c, label, LabelLarge, fg)
-		})
 	})
 	return b
 }

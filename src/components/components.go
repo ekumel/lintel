@@ -1,7 +1,10 @@
-// Package widgets holds lintel-specific compositions built from the m3
-// tokens: the brand button, workspace items and the small status lines
-// shared by the two surfaces.
-package widgets
+// Package components holds lintel-specific compositions built from the m3
+// tokens: the brand mark, workspace items, the settings row kit and the
+// card shared by the overlay popups.
+//
+// Components read no app state and run no side effects. Callers pass values
+// and callbacks; the state stays in the app.
+package components
 
 import (
 	"fmt"
@@ -106,9 +109,4 @@ func WorkspaceItem(c *ui.Context, t *m3.Theme, size float32, idx, windows int, a
 			Transition(m3.ColorTransition())
 	})
 	return b
-}
-
-// StatusLine is a muted single-line status.
-func StatusLine(c *ui.Context, t *m3.Theme, text string) ui.Element {
-	return t.TextColor(c, text, m3.BodySmall, t.Scheme.OnSurfaceVariant).SingleLine()
 }

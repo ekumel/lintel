@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,7 +12,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/icons"
+	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/niri"
 	"github.com/ekumel/lintel/src/player"
@@ -251,7 +252,7 @@ func (a *App) placeDashboardWindow() {
 		if err := p.placeOverlay(w.NativeHandle(), "lintel-dashboard", mygo.Rectangle{
 			X: bounds.X, Y: bounds.Y, Width: bounds.W, Height: bounds.H,
 		}, win, keyboard); err != nil {
-			log.Printf("lintel: 仪表盘层级: %v", err)
+			logx.Warnf("lintel: 仪表盘层级: %v", err)
 		}
 	})
 }
@@ -303,6 +304,19 @@ func dashboardRect(bounds shell.Rect, d settings.Dashboard) (win, card shell.Rec
 func dashboardAlpha(value float64) uint8 {
 	if value <= 0 {
 		value = settings.DefaultDashboardOpacity
+	}
+	if value > 1 {
+		value = 1
+	}
+	return uint8(value*255 + 0.5)
+}
+
+// dashboardForegroundAlpha turns the configured foreground opacity into an
+// alpha byte. Unlike the card background, a zero value means the default
+// foreground, which is fully opaque.
+func dashboardForegroundAlpha(value float64) uint8 {
+	if value <= 0 {
+		value = settings.DefaultDashboardForegroundOpacity
 	}
 	if value > 1 {
 		value = 1
@@ -391,7 +405,7 @@ func (a *App) startPlayback(parent context.Context) {
 		mygo.RunOnMain(func() { a.mediaChanged() })
 	})
 	if err != nil {
-		log.Printf("lintel: 媒体: %v", err)
+		logx.Warnf("lintel: 媒体: %v", err)
 		a.mu.Lock()
 		a.dashboard.mediaErr = "无法连接会话总线，媒体不可用"
 		a.mu.Unlock()
@@ -474,7 +488,7 @@ func (a *App) dashboardControl(action player.Action) {
 		ctx, cancel := context.WithTimeout(a.backgroundContext(), player.Timeout)
 		err := client.Control(ctx, action)
 		if err != nil {
-			log.Printf("lintel: 媒体控制: %v", err)
+			logx.Warnf("lintel: 媒体控制: %v", err)
 		} else {
 			_ = client.Refresh(ctx)
 		}
@@ -599,26 +613,29 @@ func (a *App) dashboardView(c *ui.Context) ui.Element {
 		return true
 	})
 	root.Children(func() {
-		card := ui.Box(c).
-			Absolute().
-			Left(cardX).
-			Top(cardY).
-			Width(cardW).
-			Height(cardH).
-			Radius(m3.ShapeXXXL).
-			Background(m3.WithAlpha(th.Scheme.SurfaceContainerHigh, a.blurAlpha(dashboardAlpha(opacity)))).
-			Transition(m3.ColorTransition()).
-			Padding(16)
-		a.noteEdgeHover(card.Hovered())
+		spec := components.PopupSpec{
+			Width:    cardW,
+			Height:   cardH,
+			Absolute: true,
+			X:        cardX,
+			Y:        cardY,
+			Radius:   m3.ShapeXXXL,
+			Padding:  16,
+			Alpha:    a.blurAlpha(dashboardAlpha(opacity)),
+		}
 		if cfg.Dashboard.BorderWidth > 0 && cfg.Dashboard.BorderColor != settings.ColorNone {
 			color := colorRoleColor(th, cfg.Dashboard.BorderColor)
 			color.A = 255
-			card = card.Border(float32(cfg.Dashboard.BorderWidth), color)
+			spec.BorderWidth = float32(cfg.Dashboard.BorderWidth)
+			spec.BorderColor = color
 		}
 		if cfg.Dashboard.ShadowSize > 0 {
-			card = card.Shadow(0, 8, float32(cfg.Dashboard.ShadowSize), 0,
-				dashboardShadowColor(th, cfg.Dashboard.ShadowColor))
+			spec.ShadowY = 8
+			spec.ShadowBlur = float32(cfg.Dashboard.ShadowSize)
+			spec.ShadowColor = dashboardShadowColor(th, cfg.Dashboard.ShadowColor)
 		}
+		card := components.PopupCard(c, th, spec)
+		a.noteEdgeHover(card.Hovered())
 		card.Children(func() {
 			col := ui.Column(c).FillWidth().FillHeight().Gap(12).Key(popAnimKey)
 			progress, gone := a.dashboardAnim().progress(col)
@@ -637,7 +654,7 @@ func (a *App) dashboardView(c *ui.Context) ui.Element {
 				content.Children(func() {
 					switch page {
 					case dashMedia:
-						a.dashboardMediaPage(c, th, media, mediaErr, art)
+						a.dashboardMediaPage(c, th, cfg, media, mediaErr, art)
 					case dashWallpaper:
 						a.dashboardWallpaperPage(c, th, cfg)
 					default:
@@ -703,27 +720,28 @@ func (a *App) dashboardTabs(c *ui.Context, th *m3.Theme, page dashboardPage) {
 func (a *App) dashboardOverviewPage(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	now := a.clockNow()
 	sys := a.systemSnapshot()
+	fg := dashboardForegroundAlpha(cfg.Dashboard.ForegroundOpacity)
 
 	col := ui.Column(c).FillWidth().FillHeight().Gap(12)
 	col.Children(func() {
 		top := ui.Row(c).FillWidth().Height(150).Gap(12)
 		top.Children(func() {
-			a.dashboardUserCard(c, th, sys)
-			a.dashboardClockCard(c, th, now)
+			a.dashboardUserCard(c, th, sys, fg)
+			a.dashboardClockCard(c, th, now, fg)
 		})
-		a.dashboardCalendarCard(c, th, now)
+		a.dashboardCalendarCard(c, th, now, fg)
 	})
 }
 
 // dashboardUserCard is the account card: avatar, name, session uptime and a
 // shortcut to the settings window.
-func (a *App) dashboardUserCard(c *ui.Context, th *m3.Theme, sys system.Snapshot) {
+func (a *App) dashboardUserCard(c *ui.Context, th *m3.Theme, sys system.Snapshot, fg uint8) {
 	name := dashboardUser()
 	card := ui.Box(c).
 		Grow(1).
 		Height(150).
 		Radius(m3.ShapeXXL).
-		Background(th.Scheme.SurfaceContainerLow).
+		Background(m3.WithAlpha(th.Scheme.SurfaceContainerLow, fg)).
 		Padding(20)
 	card.Children(func() {
 		row := ui.Row(c).FillWidth().FillHeight().Gap(14).AlignItems(ui.Center)
@@ -752,7 +770,7 @@ func (a *App) dashboardUserCard(c *ui.Context, th *m3.Theme, sys system.Snapshot
 }
 
 // dashboardClockCard is the time and date card next to the user card.
-func (a *App) dashboardClockCard(c *ui.Context, th *m3.Theme, now time.Time) {
+func (a *App) dashboardClockCard(c *ui.Context, th *m3.Theme, now time.Time, fg uint8) {
 	if now.IsZero() {
 		now = time.Now()
 	}
@@ -760,7 +778,7 @@ func (a *App) dashboardClockCard(c *ui.Context, th *m3.Theme, now time.Time) {
 		Width(260).
 		Height(150).
 		Radius(m3.ShapeXXL).
-		Background(th.Scheme.SurfaceContainerLow).
+		Background(m3.WithAlpha(th.Scheme.SurfaceContainerLow, fg)).
 		Padding(20)
 	card.Children(func() {
 		col := ui.Column(c).FillWidth().FillHeight().AlignItems(ui.Center).Justify(ui.Center).Gap(2)
@@ -772,7 +790,7 @@ func (a *App) dashboardClockCard(c *ui.Context, th *m3.Theme, now time.Time) {
 }
 
 // dashboardCalendarCard is the six-row month grid with month navigation.
-func (a *App) dashboardCalendarCard(c *ui.Context, th *m3.Theme, now time.Time) {
+func (a *App) dashboardCalendarCard(c *ui.Context, th *m3.Theme, now time.Time, fg uint8) {
 	a.mu.RLock()
 	year, month := a.dashboard.calYear, a.dashboard.calMonth
 	a.mu.RUnlock()
@@ -787,7 +805,7 @@ func (a *App) dashboardCalendarCard(c *ui.Context, th *m3.Theme, now time.Time) 
 		FillWidth().
 		Grow(1).
 		Radius(m3.ShapeXXL).
-		Background(th.Scheme.SurfaceContainerLow).
+		Background(m3.WithAlpha(th.Scheme.SurfaceContainerLow, fg)).
 		Padding(16)
 	card.Children(func() {
 		col := ui.Column(c).FillWidth().FillHeight().Gap(6)
@@ -852,7 +870,8 @@ func (a *App) dashboardCalendarCard(c *ui.Context, th *m3.Theme, now time.Time) 
 }
 
 // dashboardMediaPage shows the current MPRIS track and its controls.
-func (a *App) dashboardMediaPage(c *ui.Context, th *m3.Theme, state player.State, errText string, art *ui.Bitmap) {
+func (a *App) dashboardMediaPage(c *ui.Context, th *m3.Theme, cfg settings.Settings, state player.State, errText string, art *ui.Bitmap) {
+	fg := dashboardForegroundAlpha(cfg.Dashboard.ForegroundOpacity)
 	col := ui.Column(c).FillWidth().FillHeight().Gap(16)
 	col.Children(func() {
 		row := ui.Row(c).FillWidth().Grow(1).Gap(24).AlignItems(ui.Center)
@@ -860,7 +879,7 @@ func (a *App) dashboardMediaPage(c *ui.Context, th *m3.Theme, state player.State
 			cover := ui.Box(c).
 				Size(180, 180).
 				Radius(m3.ShapeXL).
-				Background(th.Scheme.SurfaceContainerHighest).
+				Background(m3.WithAlpha(th.Scheme.SurfaceContainerHighest, fg)).
 				Clip()
 			cover.Children(func() {
 				if art != nil {
@@ -1087,7 +1106,7 @@ func (a *App) locateWallpaper() {
 // dashboardSettingsPage edits the dashboard card.
 func (a *App) dashboardSettingsPage(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "overview", "仪表盘")
+		components.SettingSection(c, th, "overview", "仪表盘")
 		ui.Box(c).Height(12)
 		a.settingSlider(c, th, "dashboard/width", "卡片宽度",
 			float64(cfg.Dashboard.Width), settings.MinDashboardWidth, settings.MaxDashboardWidth, settings.DashboardSizeStep,
@@ -1137,6 +1156,13 @@ func (a *App) dashboardSettingsPage(c *ui.Context, th *m3.Theme, cfg settings.Se
 
 	ui.Box(c).Height(16)
 	m3.Card(c, th, func() {
+		a.settingSlider(c, th, "dashboard/foreground", "前景不透明度",
+			cfg.Dashboard.ForegroundOpacity, settings.MinDashboardForegroundOpacity, settings.MaxDashboardForegroundOpacity, 0.01,
+			func(value float64) {
+				a.updateSettings(func(s *settings.Settings) { s.Dashboard.ForegroundOpacity = value })
+				a.invalidateDashboard()
+			},
+			func(value float64) string { return fmt.Sprintf("%d%%", int(value*100+0.5)) })
 		a.settingSlider(c, th, "dashboard/opacity", "背景不透明度",
 			cfg.Dashboard.Opacity, settings.MinDashboardOpacity, settings.MaxDashboardOpacity, 0.01,
 			func(value float64) {

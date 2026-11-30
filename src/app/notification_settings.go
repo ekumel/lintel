@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/notify"
 	"github.com/ekumel/lintel/src/settings"
@@ -18,9 +19,9 @@ func (a *App) notificationSettingsPage(c *ui.Context, th *m3.Theme, cfg settings
 	a.mu.RUnlock()
 
 	m3.Card(c, th, func() {
-		settingSection(c, th, "bell", "通知")
+		components.SettingSection(c, th, "bell", "通知")
 		ui.Box(c).Height(12)
-		settingSwitch(c, th, "启用通知服务", cfg.Notifications.IsEnabled(), func(on bool) {
+		components.SettingSwitch(c, th, "启用通知服务", cfg.Notifications.IsEnabled(), func(on bool) {
 			a.updateSettings(func(s *settings.Settings) { s.Notifications.SetEnabled(on) })
 			a.reconfigureNotifications()
 			a.invalidate(a.settingsWindow())
@@ -31,14 +32,14 @@ func (a *App) notificationSettingsPage(c *ui.Context, th *m3.Theme, cfg settings
 
 	ui.Box(c).Height(16)
 	m3.Card(c, th, func() {
-		settingSection(c, th, "overview", "弹窗")
+		components.SettingSection(c, th, "overview", "弹窗")
 		ui.Box(c).Height(12)
-		settingSwitch(c, th, "显示通知卡片", cfg.Notifications.IsShowToasts(), func(on bool) {
+		components.SettingSwitch(c, th, "显示通知卡片", cfg.Notifications.IsShowToasts(), func(on bool) {
 			a.updateSettings(func(s *settings.Settings) { s.Notifications.SetShowToasts(on) })
 			a.syncToasts()
 			a.invalidate(a.settingsWindow())
 		})
-		settingSwitch(c, th, "勿扰模式", cfg.Notifications.DoNotDisturb, func(on bool) {
+		components.SettingSwitch(c, th, "勿扰模式", cfg.Notifications.DoNotDisturb, func(on bool) {
 			a.updateSettings(func(s *settings.Settings) { s.Notifications.DoNotDisturb = on })
 			a.syncToasts()
 			a.invalidate(a.settingsWindow())
@@ -60,7 +61,7 @@ func (a *App) notificationSettingsPage(c *ui.Context, th *m3.Theme, cfg settings
 
 	ui.Box(c).Height(16)
 	m3.Card(c, th, func() {
-		settingSection(c, th, "delete", "历史记录")
+		components.SettingSection(c, th, "delete", "历史记录")
 		ui.Box(c).Height(12)
 		row := ui.Row(c).FillWidth().Height(40).AlignItems(ui.Center)
 		row.Children(func() {

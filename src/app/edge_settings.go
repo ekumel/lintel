@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/components"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/settings"
 )
@@ -39,9 +40,9 @@ func edgeActionValue(label string) settings.EdgeAction {
 // edgeSettingsPage configures the eight edge zones.
 func (a *App) edgeSettingsPage(c *ui.Context, th *m3.Theme, cfg settings.Settings) {
 	m3.Card(c, th, func() {
-		settingSection(c, th, "target", "边缘触发")
+		components.SettingSection(c, th, "target", "边缘触发")
 		ui.Box(c).Height(12)
-		settingSwitch(c, th, "启用边缘触发", cfg.Edge.IsEnabled(), func(on bool) {
+		components.SettingSwitch(c, th, "启用边缘触发", cfg.Edge.IsEnabled(), func(on bool) {
 			a.updateSettings(func(s *settings.Settings) { s.Edge.SetEnabled(on) })
 			a.invalidate(a.settingsWindow())
 		})
@@ -49,7 +50,7 @@ func (a *App) edgeSettingsPage(c *ui.Context, th *m3.Theme, cfg settings.Setting
 
 	ui.Box(c).Height(16)
 	m3.Card(c, th, func() {
-		settingSection(c, th, "overview", "四角")
+		components.SettingSection(c, th, "overview", "四角")
 		ui.Box(c).Height(12)
 		for _, zone := range []struct{ key, label string }{
 			{"top-left", "左上角"},
@@ -63,7 +64,7 @@ func (a *App) edgeSettingsPage(c *ui.Context, th *m3.Theme, cfg settings.Setting
 
 	ui.Box(c).Height(16)
 	m3.Card(c, th, func() {
-		settingSection(c, th, "target", "四边")
+		components.SettingSection(c, th, "target", "四边")
 		ui.Box(c).Height(12)
 		for _, zone := range []struct{ key, label string }{
 			{"top", "上边"},
