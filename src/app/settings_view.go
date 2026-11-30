@@ -61,6 +61,7 @@ var settingsNav = []navEntry{
 	{"dashboard", "overview", "仪表盘", pageDashboard},
 	{"edge", "target", "边缘触发", pageEdge},
 	{"notifications", "bell", "通知", pageNotifications},
+	{"clipboard", "files", "剪贴板", pageClipboard},
 	{"osd", "display", "屏上显示", pageOSD},
 	{"about", "info", "关于", pageAbout},
 }
@@ -187,6 +188,8 @@ func (a *App) settingsPane(c *ui.Context, th *m3.Theme, page settingsPage) {
 					a.edgeSettingsPage(c, th, a.config())
 				case pageNotifications:
 					a.notificationSettingsPage(c, th, a.config())
+				case pageClipboard:
+					a.clipboardSettingsPage(c, th, a.config())
 				case pageOSD:
 					a.osdSettingsPage(c, th, a.config())
 				case pageWidgetDetail:

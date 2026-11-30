@@ -115,6 +115,7 @@ func (a *App) updateSettings(mutate func(*settings.Settings)) {
 	if started {
 		a.reconfigureOSD()
 		a.reconfigureNotifications()
+		a.reconfigureClipboard()
 		a.syncEdgeStrips()
 	}
 }
@@ -129,6 +130,7 @@ const (
 	pageDashboard
 	pageEdge
 	pageNotifications
+	pageClipboard
 	pageOSD
 	pageWidgetDetail
 	pageAbout

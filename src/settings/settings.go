@@ -829,6 +829,11 @@ func (l Launcher) SearchMode() string {
 	return LauncherTop
 }
 
+// Clipboard configures the in-memory clipboard history.
+type Clipboard struct {
+	Enabled bool `json:"enabled"`
+}
+
 // Settings is the whole configuration file.
 type Settings struct {
 	Version      int       `json:"version"`
@@ -854,6 +859,9 @@ type Settings struct {
 	OSD OSD `json:"osd,omitempty"`
 	// Appearance holds font and icon settings that only affect lintel.
 	Appearance Appearance `json:"appearance,omitempty"`
+	// Clipboard configures the clipboard history. The field is always
+	// written so an explicit false survives a reload.
+	Clipboard Clipboard `json:"clipboard"`
 
 	// Blur asks the compositor to blur the background of the bars, the
 	// popouts and the launcher. The compositor decides whether it can; a
@@ -872,7 +880,7 @@ func (s Settings) Migrated() bool { return s.migrated }
 
 // CurrentVersion is the schema version this build writes. A file with a
 // lower version is migrated on load.
-const CurrentVersion = 14
+const CurrentVersion = 15
 
 var presetSeeds = map[string]string{
 	"dark":   "#6a4eaa",
@@ -962,6 +970,7 @@ func Default() Settings {
 			FontFamily: DefaultFontFamily,
 			FontScale:  100,
 		},
+		Clipboard:    Clipboard{Enabled: true},
 		DynamicColor: true,
 		StaticColor:  "#3f9e82",
 		Algorithm:    AlgorithmTonalSpot,

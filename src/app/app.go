@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ekumel/lintel/src/clipboard"
 	"github.com/ekumel/lintel/src/logx"
 	"github.com/ekumel/lintel/src/m3"
 	"github.com/ekumel/lintel/src/matugen"
@@ -96,6 +97,13 @@ type App struct {
 	notifications notifState
 	// notifCancel stops the notification daemon.
 	notifCancel context.CancelFunc
+	// clipboard is the floating history panel, clipboardMgr the Wayland
+	// history module, and clipboardServer its Unix socket.
+	clipboard       clipboardState
+	clipboardMgr    *clipboard.Manager
+	clipboardServer *clipboard.Server
+	// pendingClipboard asks Start to open the panel once the window exists.
+	pendingClipboard bool
 	// osdWatchKey is the watcher configuration the running goroutines were
 	// started for, and osdWatcherCancel stops them.
 	osdWatchKey      string
@@ -219,6 +227,7 @@ func New(version string) *App {
 	a.clockPop.anim = &popAnim{}
 	a.controlPop.anim = &popAnim{}
 	a.launcher.anim = &popAnim{}
+	a.clipboard.anim = &popAnim{}
 	a.refreshTheme()
 	a.configureMotion()
 	// A file from an older build was migrated in memory: write it back once
@@ -252,6 +261,7 @@ func (a *App) Start() {
 	a.syncBars()
 	a.createLauncherWindow()
 	a.createDashboardWindow()
+	a.createClipboardWindow()
 	a.createClockPopWindow()
 	a.createControlPopWindow()
 	a.createOSDWindow()
@@ -289,6 +299,7 @@ func (a *App) Start() {
 	go a.watchScrollbars(ctx)
 	a.reconfigureOSD()
 	a.reconfigureNotifications()
+	a.reconfigureClipboard()
 
 	mygo.Screen.OnDisplaysChanged(func() { a.reflow() })
 
@@ -297,9 +308,11 @@ func (a *App) Start() {
 	show := a.pendingSettings || len(a.cfg.Bars) == 0
 	showLauncher := a.pendingLauncher
 	showDashboard := a.pendingDashboard
+	showClipboard := a.pendingClipboard
 	a.pendingSettings = false
 	a.pendingLauncher = false
 	a.pendingDashboard = false
+	a.pendingClipboard = false
 	a.mu.Unlock()
 	if show {
 		a.showSettings()
@@ -309,6 +322,9 @@ func (a *App) Start() {
 	}
 	if showDashboard {
 		a.showDashboard()
+	}
+	if showClipboard {
+		a.showClipboard()
 	}
 }
 
@@ -321,6 +337,10 @@ func (a *App) Stop() {
 	a.osdWatcherCancel = nil
 	notifCancel := a.notifCancel
 	a.notifCancel = nil
+	clipboardServer := a.clipboardServer
+	a.clipboardServer = nil
+	clipboardMgr := a.clipboardMgr
+	a.clipboardMgr = nil
 	timer := a.osd.timer
 	a.osd.timer = nil
 	a.osd.open = false
@@ -334,6 +354,12 @@ func (a *App) Stop() {
 	}
 	if notifCancel != nil {
 		notifCancel()
+	}
+	if clipboardServer != nil {
+		clipboardServer.Close()
+	}
+	if clipboardMgr != nil {
+		clipboardMgr.Close()
 	}
 	if timer != nil {
 		timer.Stop()

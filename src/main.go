@@ -8,11 +8,12 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/ekumel/lintel/src/app"
+	"github.com/ekumel/lintel/src/clipboard"
 	"github.com/ekumel/lintel/src/logx"
 )
 
 // appVersion is stamped by the flake release build.
-var appVersion = "0.4.6-polish"
+var appVersion = "0.5.0-clipboard-cli"
 
 func main() {
 	logx.Init()
@@ -21,6 +22,12 @@ func main() {
 	// signal handler covers the C boundary.
 	defer logx.RecoverPanic()
 	logx.InstallCrashHandler()
+	// The clipboard CLI must not initialize GTK or take the single-instance
+	// lock; it talks to a running lintel over a Unix socket.
+	if code, handled := clipboard.RunCLI(os.Args[1:]); handled {
+		logx.Close()
+		os.Exit(code)
+	}
 	mygo.App.SetName("lintel")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return

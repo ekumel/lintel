@@ -1,6 +1,6 @@
 {
   "name": "lintel",
   "identifier": "dev.ekumel.lintel",
-  "version": "0.4.6-polish",
+  "version": "0.5.0-clipboard-cli",
   "out": "build"
 }

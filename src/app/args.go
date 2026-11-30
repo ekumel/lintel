@@ -23,6 +23,17 @@ func LauncherRequested(args []string) bool {
 	return false
 }
 
+// ClipboardRequested reports whether args ask lintel to open the floating
+// clipboard history panel.
+func ClipboardRequested(args []string) bool {
+	for _, arg := range args {
+		if arg == "--clipboard" {
+			return true
+		}
+	}
+	return false
+}
+
 // DashboardRequested reports whether args ask lintel to open the dashboard.
 func DashboardRequested(args []string) bool {
 	for _, arg := range args {
@@ -39,7 +50,8 @@ func (a *App) HandleArgs(args []string) {
 	settingsWanted := SettingsRequested(args)
 	launcherWanted := LauncherRequested(args)
 	dashboardWanted := DashboardRequested(args)
-	if !settingsWanted && !launcherWanted && !dashboardWanted {
+	clipboardWanted := ClipboardRequested(args)
+	if !settingsWanted && !launcherWanted && !dashboardWanted && !clipboardWanted {
 		return
 	}
 	a.mu.Lock()
@@ -53,6 +65,9 @@ func (a *App) HandleArgs(args []string) {
 		}
 		if dashboardWanted {
 			a.pendingDashboard = true
+		}
+		if clipboardWanted {
+			a.pendingClipboard = true
 		}
 	}
 	a.mu.Unlock()
@@ -68,6 +83,9 @@ func (a *App) HandleArgs(args []string) {
 		}
 		if dashboardWanted {
 			a.showDashboard()
+		}
+		if clipboardWanted {
+			a.showClipboard()
 		}
 	})
 }
