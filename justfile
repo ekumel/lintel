@@ -59,9 +59,9 @@ clean:
 _build profile:
     @mkdir -p bin
     @if [ "{{profile}}" = "release" ]; then \
-        CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o bin/lintel ./src; \
+        CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o bin/lintel ./cmd/lintel; \
     else \
-        CGO_ENABLED=0 go build -gcflags "all=-N -l" -o bin/lintel ./src; \
+        CGO_ENABLED=0 go build -gcflags "all=-N -l" -o bin/lintel ./cmd/lintel; \
     fi
     @echo "已构建 bin/lintel（{{profile}}）"
 
@@ -69,16 +69,16 @@ _run profile *args: (_build profile)
     @bash -c 'export GTK_USE_PORTAL=1 GDK_BACKEND=wayland; exec ./bin/lintel {{args}}'
 
 _test:
-    CGO_ENABLED=0 go test ./src/...
+    CGO_ENABLED=0 go test ./...
 
 _fmt:
-    gofmt -w src
+    gofmt -w cmd internal
 
 _fmt_check:
-    @out="$(gofmt -l src)"; if [ -n "$out" ]; then echo "需要 gofmt："; echo "$out"; exit 1; fi
+    @out="$(gofmt -l cmd internal)"; if [ -n "$out" ]; then echo "需要 gofmt："; echo "$out"; exit 1; fi
 
 _lint:
-    CGO_ENABLED=0 go vet ./src/...
+    CGO_ENABLED=0 go vet ./...
 
 # 显示文档入口。
 docs:
@@ -122,7 +122,7 @@ docs-check:
 
     version="${current#v}"
     grep -q "\"version\": \"$version\"" mygo.json || err "mygo.json 的 version 不是 $version"
-    grep -q "var appVersion = \"$version\"" src/main.go || err "src/main.go 的 appVersion 不是 $version"
+    grep -q "var appVersion = \"$version\"" cmd/lintel/main.go || err "cmd/lintel/main.go 的 appVersion 不是 $version"
     grep -q "version = \"$version\"" flake.nix || err "flake.nix 的 version 不是 $version"
     grep -q "$current" docs/INDEX.md || err "docs/INDEX.md 未登记 $current"
     grep -q "$current" docs/CURRENT.md || err "docs/CURRENT.md 未指向 $current"

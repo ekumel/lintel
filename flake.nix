@@ -20,7 +20,7 @@
         pname = "lintel";
         version = "0.5.0-clipboard-cli";
         src = ./.;
-        subPackages = [ "src" ];
+        subPackages = [ "cmd/lintel" ];
         vendorHash = "sha256-glY3w5odWpNu2msjBiKOmbeluvayV5/02+kcpWmcE8I=";
         env.CGO_ENABLED = "0";
         nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -28,9 +28,6 @@
         ldflags = [ "-s" "-w" "-X" "main.appVersion=0.5.0-clipboard-cli" ];
         toolPath = pkgs.lib.makeSearchPath "/bin" (extraTools ++ [ pkgs.matugen ]);
         postInstall = ''
-          if [ -e $out/bin/src ]; then
-            mv $out/bin/src $out/bin/lintel
-          fi
           wrapProgram $out/bin/lintel \
             --prefix PATH : "$toolPath" \
             --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath (runtimeLibraries pkgs)}" \
